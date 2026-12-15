@@ -1,0 +1,712 @@
+/* Same ground, rhythm and type scale as the Gallery and Feedbacks sections: a plain eyebrow over a
+   bold title, white pill and card surfaces with a hairline border, 28px corners, sand accents. The
+   portrait is a small 3D scene (see PortraitStage.tsx) instead of a flat photograph. */
+.section {
+  background: var(--ivory);
+  padding: 64px 0;
+  /* The floating badges stick out of the scene a little; never let them add a horizontal scrollbar. */
+  overflow-x: clip;
+}
+
+/* Desktop: the scene sits on the left across both rows; the heading and the details stack on the
+   right, centred against it. Below 900px it is one column: heading, scene, text. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    "portrait portrait portrait portrait portrait . heading heading heading heading heading heading"
+    "portrait portrait portrait portrait portrait . details details details details details details";
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 32px;
+  row-gap: 32px;
+}
+
+.heading {
+  grid-area: heading;
+  align-self: end;
+  /* The name below is sized from this column's width (cqw), so it fills the space on every screen. */
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The name is the headline of the column: as big as the column allows. It is about 7.5 letter-heights
+   wide, so 11.5cqw keeps it on one line with a little air (and if it ever has to wrap, it balances). */
+.title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 52px;
+  font-size: clamp(36px, 11.5cqw, 72px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+/* One phrase in the title is underlined with a sand marker stroke, which draws in as it scrolls into
+   view (where scroll-driven animations exist; elsewhere it is simply there). */
+.mark {
+  padding-inline: 2px;
+  margin-inline: -2px;
+  background-image: linear-gradient(
+    transparent 66%,
+    rgba(200, 173, 138, 0.55) 66%,
+    rgba(200, 173, 138, 0.55) 90%,
+    transparent 90%
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* ---- The 3D scene ---- */
+
+.portrait {
+  grid-area: portrait;
+  align-self: center;
+  min-width: 0;
+}
+
+/* --mx / --my are the pointer's position over the scene, -0.5 to 0.5 (set in PortraitStage.tsx).
+   Everything below reads them, so one cheap pointer handler drives the whole effect. */
+.stage {
+  --mx: 0;
+  --my: 0;
+  position: relative;
+  aspect-ratio: 4 / 5;
+  perspective: 1100px;
+}
+
+.tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg));
+  transition: transform 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+/* The card itself: a warm sand panel with a glow behind the photograph. It clips its own layers
+   like the Gallery cards do; the gold rings and the photo window float in front of it. */
+.panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 246, 228, 0.7), transparent 62%),
+    linear-gradient(165deg, #e9d9be 0%, #c8ad8a 100%);
+  box-shadow: 0 28px 40px -26px rgba(41, 37, 34, 0.65);
+}
+
+/* A hairline just inside the edge, like the Gallery cards, so the scene reads as an object. */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+.glow {
+  position: absolute;
+  z-index: 0;
+  left: 12%;
+  top: 4%;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(255, 248, 232, 0.95), rgba(255, 248, 232, 0));
+  transform: translate3d(calc(var(--mx) * -26px), calc(var(--my) * -18px), 0);
+  transition: transform 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* Two thin gold arches behind the photograph, a nod to the gilded arch inside the photograph itself.
+   Each layer sits at its own depth, so as the card tilts they slide against each other and against
+   the photo. The corner radii are written out (50% across, a fixed share of the height down) because
+   a plain 9999px radius would also shrink the small bottom corners to nothing. */
+.ring {
+  position: absolute;
+  pointer-events: none;
+}
+
+.ringA {
+  z-index: 1;
+  inset: 4% 7% 3.2%;
+  border: 5px solid rgba(231, 210, 168, 0.9);
+  border-radius: 50% 50% 28px 28px / 37.07% 37.07% 28px 28px;
+  box-shadow: 0 14px 26px -14px rgba(41, 37, 34, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transform: translateZ(10px);
+  animation: drift 9s ease-in-out infinite;
+}
+
+.ringB {
+  z-index: 1;
+  inset: 6.5% 11% 5.2%;
+  border: 3px solid rgba(250, 238, 210, 0.85);
+  border-radius: 50% 50% 26px 26px / 35.34% 35.34% 26px 26px;
+  box-shadow: 0 14px 26px -16px rgba(41, 37, 34, 0.4);
+  transform: translateZ(26px);
+  animation: drift 7.5s ease-in-out infinite;
+  animation-delay: -3s;
+}
+
+/* The photograph, in an arch-shaped window that floats in front of the rings. */
+.window {
+  position: absolute;
+  z-index: 2;
+  inset: 9% 15% 7%;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 50% 50% 22px 22px / 33.33% 33.33% 22px 22px;
+  background: var(--sand);
+  box-shadow: 0 34px 44px -26px rgba(41, 37, 34, 0.75);
+  transform: translateZ(44px);
+  animation: drift 8s ease-in-out infinite;
+  animation-delay: -1.5s;
+}
+
+.window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+}
+
+/* The photo is a little larger than its window and slides against the pointer, like looking through
+   a window at something behind the glass. */
+.shot {
+  position: absolute;
+  inset: -6%;
+  transform: translate3d(calc(var(--mx) * -14px), calc(var(--my) * -10px), 0);
+  transition: transform 0.55s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  50% {
+    translate: 0 -5px;
+  }
+}
+
+/* A soft highlight that follows the pointer across the photograph. */
+.glare {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(
+    circle at calc(50% + var(--mx) * 100%) calc(34% + var(--my) * 100%),
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 255, 255, 0) 46%
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.stage:hover .glare {
+  opacity: 1;
+}
+
+/* ---- Floating pieces: they sit in front of the card, so the tilt moves them the most ---- */
+
+.chip {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  box-shadow: 0 16px 24px -14px rgba(41, 37, 34, 0.55), var(--shadow-hairline);
+  color: var(--ink);
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transform: translateZ(84px);
+  animation: bob 6s ease-in-out infinite;
+}
+
+.chipPlace {
+  top: 10%;
+  right: -22px;
+}
+
+.chipLight {
+  bottom: 13%;
+  left: -22px;
+  animation-duration: 7.5s;
+  animation-delay: -2.6s;
+}
+
+/* The same live dot as the tag in the hero. */
+.chipDot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--sand);
+}
+
+.chipDot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--sand);
+  animation: dot-ping 2.2s ease-out infinite;
+}
+
+@keyframes dot-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+
+  80%,
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+.lens {
+  position: absolute;
+  z-index: 3;
+  top: -20px;
+  left: -16px;
+  width: 76px;
+  height: 76px;
+  border-radius: 9999px;
+  box-shadow: 0 20px 26px -10px rgba(0, 0, 0, 0.5);
+  transform: translateZ(112px);
+  animation: bob 8s ease-in-out infinite;
+  animation-delay: -1.2s;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+/* ---- Text ---- */
+
+.details {
+  grid-area: details;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+/* One sentence, so it is set as a lead line: larger than body copy, kept to a comfortable measure. */
+.body {
+  max-width: 38ch;
+  font-size: 24px;
+  line-height: 36px;
+  letter-spacing: -0.01em;
+  color: var(--brown);
+}
+
+/* Disciplines are pills, the same surface as the Gallery tabs and the hero tag. */
+.disciplines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+}
+
+.disciplines li {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  font-size: 13px;
+  line-height: 18px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  box-shadow: var(--shadow-hairline);
+  transition:
+    transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1),
+    border-color 0.3s ease,
+    background-color 0.3s ease;
+}
+
+.disciplines li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--sand);
+  transition: background-color 0.3s ease;
+}
+
+.disciplines li:hover {
+  transform: translateY(-2px);
+  border-color: var(--sand-deep);
+  background: var(--ivory-soft);
+}
+
+.disciplines li:hover::before {
+  background: var(--sand-deep);
+}
+
+/* ---- Figures: two small cards side by side, the same surface as the testimonials ---- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 4px 0 0;
+}
+
+/* Markup order is term (label) then definition (value); the value is shown on top. */
+.stat {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+  padding: 26px 28px 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow-hairline);
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    box-shadow 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    border-color 0.3s ease;
+}
+
+/* A warm light in the corner of each card, which grows on hover. */
+.stat::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -60px;
+  right: -60px;
+  width: 140px;
+  height: 140px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.32), rgba(200, 173, 138, 0));
+  transition: transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.stat:hover {
+  transform: translateY(-4px);
+  border-color: var(--sand-deep);
+  box-shadow: 0 20px 28px -20px rgba(41, 37, 34, 0.5);
+}
+
+.stat:hover::before {
+  transform: scale(1.5);
+}
+
+.stat dt,
+.stat dd {
+  margin: 0;
+}
+
+.stat dt {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* A short sand rule under the figure, between it and its label. */
+.stat dd::after {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 9999px;
+  background: var(--sand);
+}
+
+.statValue {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 52px;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* ---- Scroll reveal ---- */
+
+/* Like the Gallery cards, only in browsers with scroll-driven animations. Each piece rises and fades
+   in as it enters the screen, the figures one after another. */
+@supports (animation-timeline: view()) {
+  .heading,
+  .portrait,
+  .body,
+  .disciplines,
+  .stat {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 50%;
+  }
+
+  .portrait {
+    animation-range: entry 0% entry 60%;
+  }
+
+  .disciplines {
+    animation-range: entry 6% entry 56%;
+  }
+
+  .stat {
+    animation-range: entry 10% entry 62%;
+  }
+
+  .stat:nth-child(2) {
+    animation-range: entry 16% entry 68%;
+  }
+
+  .mark {
+    animation: draw linear both;
+    animation-timeline: view();
+    animation-range: entry 25% entry 80%;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    background-size: 0% 100%;
+  }
+
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* ---- Smaller screens ---- */
+
+/* Narrower laptops and tablets in landscape: still two columns, with the text column starting one
+   column earlier and a calmer title so everything keeps its room. */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .grid {
+    grid-template-areas:
+      "portrait portrait portrait portrait portrait heading heading heading heading heading heading heading"
+      "portrait portrait portrait portrait portrait details details details details details details details";
+    column-gap: 24px;
+  }
+
+  /* The gap to the text is only 24px here, so the badge on that side stays closer to the card. */
+  .chipPlace {
+    right: -6px;
+  }
+
+  .body {
+    font-size: 21px;
+    line-height: 31px;
+  }
+
+  .stat {
+    padding: 22px 22px 20px;
+  }
+
+  .statValue {
+    font-size: 46px;
+  }
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "heading"
+      "portrait"
+      "details";
+    row-gap: 32px;
+    column-gap: 0;
+  }
+
+  .heading {
+    align-self: start;
+  }
+
+  .portrait {
+    width: 100%;
+    max-width: 480px;
+  }
+
+  /* The heading sits right above the scene in one column, so the lens moves inside the card's corner
+     instead of hanging over the title. */
+  .lens {
+    top: 16px;
+    left: 16px;
+    width: 64px;
+    height: 64px;
+  }
+
+  .body {
+    max-width: 62ch;
+  }
+}
+
+@media (max-width: 720px) {
+  .section {
+    padding: 40px 0;
+  }
+
+  .grid {
+    row-gap: 24px;
+  }
+
+  .body {
+    font-size: 19px;
+    line-height: 30px;
+  }
+
+  /* The badges tuck in so they never reach past the page edge. */
+  .chipPlace {
+    right: -8px;
+  }
+
+  .chipLight {
+    left: -8px;
+  }
+
+  .stat {
+    padding: 20px 18px 18px;
+    border-radius: 20px;
+  }
+
+  .statValue {
+    font-size: 40px;
+  }
+}
+
+/* Too narrow for two cards side by side: one bar per line, the figure on the left, a fine rule, and
+   the label on the right. */
+@media (max-width: 560px) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .stat {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+  }
+
+  .stat dt {
+    flex: none;
+  }
+
+  .stat dd {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stat dd::after {
+    flex: 1;
+    width: auto;
+    height: 1px;
+    margin-top: 0;
+    border-radius: 0;
+    background: linear-gradient(90deg, var(--sand), var(--line));
+  }
+}
+
+/* The smallest phones: a slightly smaller figure so the figure and its label always fit on one line. */
+@media (max-width: 380px) {
+  .statValue {
+    font-size: 30px;
+  }
+}
+
+/* Keep this block last: it must override the rules above. Everything simply shows, still. */
+@media (prefers-reduced-motion: reduce) {
+  .tilt,
+  .glow,
+  .shot {
+    transform: none;
+    transition: none;
+  }
+
+  .ring,
+  .window,
+  .chip,
+  .chipDot::after,
+  .lens {
+    animation: none;
+  }
+
+  .glare {
+    display: none;
+  }
+
+  .heading,
+  .portrait,
+  .body,
+  .disciplines,
+  .stat,
+  .mark {
+    animation: none;
+  }
+
+  .disciplines li,
+  .stat,
+  .stat::before {
+    transition: none;
+  }
+
+  .disciplines li:hover,
+  .stat:hover {
+    transform: none;
+  }
+
+  .stat:hover::before {
+    transform: none;
+  }
+}

@@ -1,0 +1,474 @@
+/*
+ * The frame of the dashboards (see DashShell and DashNav).
+ *
+ * Built phone first. On a phone it is a slim bar at the top (brand, "View site", "Sign out") and the
+ * navigation as a bar fixed to the bottom edge, within thumb's reach. From 861px up the studio gets a
+ * sidebar and the client's area a single bar across the top.
+ */
+
+.shell {
+  /* Its own stacking context, so nothing in the pages can climb over the bars. */
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--ivory);
+  color: var(--c-text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* A link that only shows when it is reached with the keyboard, to jump past the navigation. */
+.skip {
+  position: absolute;
+  top: -80px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 18px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+  transition: top 0.2s ease;
+}
+
+.skip:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--sand);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ The bar (phone) / sidebar */
+
+.side {
+  /* No filter or backdrop-filter here: it would make this bar the container of the fixed .nav below. */
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px var(--gutter);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--ivory-soft);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 14px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 4px;
+}
+
+/* A dark seal with the initials, ringed in sand: the same one as the sign-in page. */
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--sand);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 4px rgba(200, 173, 138, 0.25);
+  transition: box-shadow 0.3s ease;
+}
+
+.brand:hover .mark {
+  box-shadow: 0 0 0 6px rgba(200, 173, 138, 0.38);
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brandName {
+  overflow: hidden;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brandLabel {
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.16em;
+  color: var(--c-muted);
+}
+
+/* ------------------------------------------------------------------ Navigation (phone: along the bottom edge) */
+
+.nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-top: 1px solid var(--c-line);
+  background: rgba(251, 247, 236, 0.94);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* DashNav renders these: an icon above its label, the current page in ink. */
+.link {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 62px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  color: var(--c-muted);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.link svg {
+  flex: none;
+}
+
+.link:hover {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: -2px;
+}
+
+.link[aria-current="page"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.link[aria-current="page"] svg {
+  color: var(--sand);
+}
+
+/* ------------------------------------------------------------------ View site, sign out */
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.signOut {
+  margin: 0;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  background: var(--c-raised);
+  color: var(--c-text);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 11.5px;
+  line-height: 16px;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.tool svg {
+  flex: none;
+}
+
+.tool:hover {
+  border-color: var(--sand-deep);
+  background: var(--c-surface-hover);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ The page */
+
+.main {
+  min-width: 0;
+  /* Room for the bottom bar; lights that drift past the edge (see ClientArea) are clipped, not scrolled. */
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ Narrow phones */
+
+@media (max-width: 520px) {
+  /* The two buttons shrink to round icons; their words stay for screen readers. */
+  .tool {
+    width: 40px;
+    padding: 0;
+  }
+
+  .toolText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Seven labels do not fit a phone: the bar shows icons, and the label of the page you are on. */
+  .link {
+    flex: 1 1 0;
+    min-width: 44px;
+    padding: 6px 10px;
+  }
+
+  .link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .link[aria-current="page"] {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    padding-inline: 16px;
+  }
+
+  .link[aria-current="page"] span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+/* ------------------------------------------------------------------ From 861px: the studio's sidebar */
+
+@media (min-width: 861px) {
+  .main {
+    padding-bottom: 0;
+  }
+
+  .admin {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+  }
+
+  .admin .side {
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 28px;
+    padding: 26px 16px 18px;
+    overflow-y: auto;
+    border-right: 1px solid var(--c-line);
+    border-bottom: 0;
+    background:
+      radial-gradient(120% 60% at 0% 0%, var(--c-glow), transparent 70%),
+      var(--c-surface);
+  }
+
+  .admin .brand {
+    padding: 0 8px;
+  }
+
+  .admin .brandName {
+    font-size: 18px;
+    line-height: 22px;
+  }
+
+  .admin .nav {
+    position: static;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    overflow: visible;
+    border-top: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .admin .link {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .admin .link:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .admin .link[aria-current="page"] {
+    box-shadow: 0 14px 24px -16px rgba(26, 22, 19, 0.7);
+  }
+
+  .admin .tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--c-line);
+  }
+
+  .admin .tool {
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--c-muted);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+  }
+
+  .admin .tool:hover {
+    background: var(--c-surface-hover);
+    color: var(--c-text);
+  }
+
+  .admin .tool:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .admin .main {
+    min-height: 100dvh;
+  }
+}
+
+/* ------------------------------------------------------------------ From 861px: the client's bar */
+
+@media (min-width: 861px) {
+  .client .side {
+    gap: 28px;
+    padding-block: 14px;
+  }
+
+  .client .nav {
+    position: static;
+    flex: 1 1 auto;
+    gap: 4px;
+    padding: 0;
+    overflow: visible;
+    border-top: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .client .link {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 9999px;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .client .link:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip,
+  .mark,
+  .link,
+  .tool {
+    transition: none;
+  }
+}

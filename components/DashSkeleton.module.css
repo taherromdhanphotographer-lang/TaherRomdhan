@@ -1,0 +1,56 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+
+.bone {
+  display: block;
+  border-radius: 9999px;
+  background: linear-gradient(100deg, rgba(200, 173, 138, 0.16) 30%, rgba(200, 173, 138, 0.34) 50%, rgba(200, 173, 138, 0.16) 70%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.eyebrow {
+  width: 90px;
+  height: 12px;
+}
+
+.title {
+  width: min(320px, 70%);
+  height: 34px;
+  margin-top: 12px;
+}
+
+.line {
+  width: 55%;
+  height: 12px;
+}
+
+.short {
+  width: 35%;
+}
+
+.big {
+  width: 40%;
+  height: 34px;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}

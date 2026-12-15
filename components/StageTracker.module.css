@@ -1,0 +1,87 @@
+.tracker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+/* The line between one dot and the next; it fills in for the steps already done. */
+.step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 22px);
+  right: calc(-50% + 22px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.step[data-state="done"]:not(:last-child)::after {
+  background: var(--sand-deep);
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--line);
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.step[data-state="done"] .dot {
+  background: var(--sand-deep);
+  box-shadow: none;
+}
+
+.step[data-state="current"] .dot {
+  background: var(--ink);
+  box-shadow:
+    0 0 0 5px rgba(200, 173, 138, 0.38),
+    inset 0 0 0 2px var(--ink);
+}
+
+.step[data-state="current"] .dot::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--cream);
+}
+
+.label {
+  color: rgba(26, 22, 19, 0.5);
+}
+
+.step[data-state="current"] .label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step[data-state="done"] .label {
+  color: var(--sand-deep);
+}
+
+@media (max-width: 480px) {
+  .label {
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+  }
+}

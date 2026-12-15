@@ -1,0 +1,490 @@
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+}
+
+/* ---- The two sections: Videos, then Photos ---- */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Room above the heading when a jump link scrolls to it. */
+  scroll-margin-top: 24px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+.groupCount {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--sand-deep);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+  color: var(--brown);
+}
+
+.groupHint {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
+}
+
+/* ---- The grid ---- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Videos: bigger, landscape tiles. */
+.wide {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.wide .thumb {
+  aspect-ratio: 16 / 9;
+}
+
+/* A lone video gets a bigger tile instead of a small one in the corner of an empty row. */
+.wide:has(> li:only-child) {
+  grid-template-columns: minmax(0, 640px);
+}
+
+.item {
+  position: relative;
+  /* The first dozen rise in one after another; later ones simply appear. */
+  animation: rise 0.7s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+.thumb {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 26px;
+  background: #e6dccd;
+  box-shadow: var(--shadow-hairline);
+  cursor: zoom-in;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    box-shadow 0.5s ease;
+}
+
+/* A soft shade along the bottom keeps the download button readable on any photograph. */
+.thumb::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 42%;
+  background: linear-gradient(to top, rgba(20, 17, 15, 0.5), rgba(20, 17, 15, 0));
+  opacity: 0.75;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.thumb img,
+.clip {
+  transition: transform 0.9s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item:hover .thumb {
+  transform: translateY(-4px);
+  box-shadow: 0 26px 44px -26px rgba(41, 37, 34, 0.55);
+}
+
+.item:hover .thumb::after {
+  opacity: 1;
+}
+
+.item:hover .thumb img,
+.item:hover .clip {
+  transform: scale(1.05);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+/* A play button in the middle of a video's thumbnail. */
+.play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  padding-left: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6);
+  transition: transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.item:hover .play {
+  transform: scale(1.1);
+}
+
+/* The download button sits on every tile, outside the tile's own button. */
+.download {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.95);
+  text-transform: uppercase;
+  color: var(--ink);
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.6);
+  transition:
+    background-color 0.25s ease,
+    transform 0.3s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.download:hover {
+  background: var(--sand);
+  transform: translateY(-2px);
+}
+
+.download:active {
+  transform: scale(0.96);
+}
+
+.download[data-saved],
+.save[data-saved] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.download:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Viewer ---- */
+
+.viewer {
+  width: min(1100px, calc(100vw - 24px));
+  max-width: none;
+  height: min(88dvh, 860px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(200, 173, 138, 0.4);
+  border-radius: 28px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  transition:
+    opacity 0.3s ease,
+    transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1),
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
+}
+
+.viewer[open] {
+  opacity: 1;
+  transform: none;
+}
+
+.viewer::backdrop {
+  /* A plain tint, not a blur: the page behind is animated, and a blur would be redone every frame. */
+  background: rgba(20, 17, 15, 0.86);
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
+}
+
+.viewer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .viewer[open] {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+
+  .viewer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  touch-action: pan-y pinch-zoom;
+  min-height: 0;
+  margin: 16px 16px 0;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+.image {
+  animation: fade-in 0.35s ease both;
+}
+
+.player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  animation: fade-in 0.35s ease both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px 18px;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project {
+  overflow: hidden;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counter {
+  color: var(--sand);
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 9999px;
+  background: transparent;
+  color: #fff;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.round:hover {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+}
+
+.save {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 22px 0 18px;
+  margin: 0 4px;
+  border-radius: 9999px;
+  background: var(--sand);
+  text-transform: uppercase;
+  color: var(--ink);
+  transition: background-color 0.25s ease;
+}
+
+.save:hover {
+  background: #d4ba98;
+}
+
+/* ---- Phones ---- */
+
+@media (max-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .thumb {
+    border-radius: 20px;
+  }
+
+  .gallery {
+    gap: 48px;
+  }
+
+  .groupHint {
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  /* Videos are one to a row on a phone. */
+  .wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a narrow photo tile the button keeps its icon and loses its word. It stays 44px: a fingertip. */
+  .download {
+    right: 10px;
+    bottom: 10px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .download span {
+    display: none;
+  }
+
+  .viewer {
+    height: min(86dvh, 760px);
+    border-radius: 22px;
+  }
+
+  .stage {
+    margin: 10px 10px 0;
+    border-radius: 14px;
+  }
+
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 12px 14px;
+  }
+
+  .counter {
+    display: none;
+  }
+
+  .controls {
+    justify-content: space-between;
+  }
+
+  .save {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .thumb::after,
+  .thumb img,
+  .clip,
+  .play,
+  .download,
+  .viewer,
+  .viewer::backdrop,
+  .round,
+  .save {
+    transition: none;
+  }
+
+  .item,
+  .image,
+  .player {
+    animation: none;
+  }
+
+  .item:hover .thumb,
+  .item:hover .thumb img,
+  .item:hover .clip,
+  .item:hover .play,
+  .download:hover {
+    transform: none;
+  }
+
+  .viewer,
+  .viewer[open] {
+    transform: none;
+  }
+}

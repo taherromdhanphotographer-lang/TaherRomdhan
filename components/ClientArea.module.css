@@ -1,0 +1,286 @@
+/* The client's area is one calm page: a greeting, then their photographs and videos. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  /* As wide as the content of the site's own container, so it lines up with the header. */
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+/* ---- The greeting ---- */
+
+.head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(28px, 5vw, 56px) 0 4px;
+}
+
+/* The page itself moves (see ClientBackdrop). Jump links scroll smoothly, unless the visitor asked for less motion. */
+:global(html):has(.page) {
+  scroll-behavior: smooth;
+}
+
+.eyebrow,
+.greeting,
+.sub,
+.jump {
+  animation: rise 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  color: var(--sand-deep);
+}
+
+.greeting {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(42px, 6.6vw, 80px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  animation-delay: 0.08s;
+}
+
+.line,
+.accent {
+  display: block;
+}
+
+.accent {
+  background: linear-gradient(100deg, #a68d6c 0%, #d3b98f 30%, #a68d6c 60%, #d3b98f 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  /* Room for the descender of letters like "y", which the clipped background would otherwise cut off. */
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+  animation: shimmer 9s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.sub {
+  max-width: 52ch;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--brown);
+  animation-delay: 0.18s;
+}
+
+/* Jump links to the Videos and Photos sections. */
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  animation-delay: 0.28s;
+}
+
+.jumpLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.82);
+  text-transform: uppercase;
+  color: var(--ink);
+  box-shadow: var(--shadow-hairline);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.3s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.jumpLink span {
+  font-variant-numeric: tabular-nums;
+  color: var(--brown);
+  transition: color 0.25s ease;
+}
+
+.jumpLink svg {
+  transition: transform 0.3s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.jumpLink:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.jumpLink:hover span {
+  color: var(--sand);
+}
+
+.jumpLink:hover svg {
+  transform: translateY(2px);
+}
+
+.jumpLink:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---- Nothing to show yet ---- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 24px;
+  border: 1px dashed var(--sand-deep);
+  border-radius: 32px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--brown);
+}
+
+.emptyTitle {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.emptyText {
+  max-width: 40ch;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--brown);
+}
+
+/* ---- While the page loads ---- */
+
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+}
+
+.skeletonTile {
+  aspect-ratio: 4 / 5;
+  border-radius: 26px;
+}
+
+@media (max-width: 720px) {
+  .sub {
+    font-size: 16px;
+    line-height: 25px;
+  }
+
+  .empty {
+    padding: 48px 20px;
+    border-radius: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html):has(.page) {
+    scroll-behavior: auto;
+  }
+
+  .accent,
+  .eyebrow,
+  .greeting,
+  .sub,
+  .jump {
+    animation: none;
+  }
+
+  .jumpLink,
+  .jumpLink svg {
+    transition: none;
+  }
+
+  .jumpLink:hover,
+  .jumpLink:hover svg {
+    transform: none;
+  }
+}
+
+/* ---- A single work (app/client/works/[id]) ---- */
+
+.back {
+  margin-bottom: 4px;
+}
+
+.progress {
+  display: grid;
+  gap: 22px;
+  padding: clamp(22px, 4vw, 34px);
+}
+
+.stageHint {
+  margin: 0;
+  text-align: center;
+  color: var(--c-muted);
+  font-size: 0.95rem;
+}
+
+.stageHint strong {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+/* The photographer's note: a pull-quote on sand. */
+.note {
+  margin: 0;
+  padding: clamp(22px, 4vw, 32px);
+  border-radius: 20px;
+  background: rgba(200, 173, 138, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(200, 173, 138, 0.45);
+}
+
+.note figcaption {
+  margin-bottom: 10px;
+}
+
+.note blockquote {
+  margin: 0;
+  font-family: var(--font-hero), Georgia, serif;
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  line-height: 1.6;
+}
+
+.count {
+  color: var(--sand-deep);
+}

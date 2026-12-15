@@ -1,0 +1,133 @@
+/* Same ground and rhythm as the Gallery and About sections: ivory, a plain eyebrow over a bold title,
+   white cards with a hairline border and 28px corners. */
+.section {
+  background: var(--ivory);
+  padding: 64px 0 88px;
+  overflow-x: clip;
+}
+
+.head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 36px;
+}
+
+.title {
+  margin-top: 10px;
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-weight: 700;
+}
+
+.arrows {
+  display: flex;
+  gap: 10px;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: var(--shadow-hairline);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.arrow:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The track starts under the page's left margin and runs off the right edge, so the next card peeks. */
+.track {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  padding: 8px max(var(--gutter), calc((100vw - var(--max-width)) / 2)) 24px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: max(var(--gutter), calc((100vw - var(--max-width)) / 2));
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.card {
+  flex: 0 0 min(440px, 82vw);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 32px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--shadow-hairline);
+  scroll-snap-align: start;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    var(--shadow-hairline),
+    0 22px 36px -22px rgba(41, 37, 34, 0.45);
+}
+
+.mark {
+  color: var(--sand);
+}
+
+.quote {
+  margin: 0;
+  flex: 1;
+  font-family: var(--font-hero), Georgia, serif;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
+.who {
+  display: grid;
+  gap: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.role {
+  color: var(--sand-deep);
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding-bottom: 64px;
+  }
+
+  .head {
+    align-items: start;
+  }
+
+  .card {
+    padding: 26px;
+  }
+}

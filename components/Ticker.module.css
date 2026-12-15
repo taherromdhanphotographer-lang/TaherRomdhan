@@ -1,0 +1,68 @@
+/* Band between the hero and About: 32px + 32px pill + 32px = 96px. The hero fills the first
+   screen, so this band is the first thing to appear when the page is scrolled. */
+.band {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+  background: var(--ivory);
+}
+
+.ticker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: calc(100% - 80px);
+  max-width: 1200px;
+  padding: 8px 32px;
+  background: var(--sand);
+  border-radius: 9999px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  color: var(--ink);
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.group {
+  display: contents;
+}
+
+.text {
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--ink);
+}
+
+/* Tablet and below: four items no longer fit on one line with space-between, so centre them
+   and let them wrap instead of clipping the last one. */
+@media (max-width: 1024px) {
+  .ticker {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    padding: 10px 24px;
+    border-radius: 28px;
+  }
+
+  .dot {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .band {
+    padding: 24px 0;
+  }
+
+  .ticker {
+    width: calc(100% - 40px);
+    row-gap: 4px;
+    padding: 12px 20px;
+  }
+}

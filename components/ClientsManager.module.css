@@ -1,0 +1,155 @@
+/* The studio's list of clients, and the panel that shows a new access code once. */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 22px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+  overflow-wrap: anywhere;
+}
+
+.since {
+  margin-top: 2px;
+  color: var(--sand-deep);
+}
+
+/* How many works the client has: a number and its label, side by side. */
+.works {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 72px;
+  justify-content: flex-end;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+.worksCount {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 28px;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Add a client: the field's hint ---- */
+
+.hint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--brown);
+}
+
+/* ---- A new access code, shown once ---- */
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The panel takes focus when the code appears, to be read out; it is not a control, so it needs no ring. */
+.result:focus {
+  outline: none;
+}
+
+.done {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  color: #5c8a5a;
+}
+
+.codeBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px dashed var(--sand-deep);
+  border-radius: 20px;
+  background: var(--ivory-soft);
+  min-width: 0;
+}
+
+.code {
+  display: block;
+  font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-weight: 600;
+  font-size: clamp(22px, 7vw, 32px);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  /* One click selects the whole code. */
+  user-select: all;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(201, 138, 43, 0.12);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px 14px;
+    padding: 16px;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 400px) {
+  .works {
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}

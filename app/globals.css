@@ -1,0 +1,165 @@
+/*
+ * Global styles: the design tokens every CSS module relies on, the page base, and the three shared
+ * classes (.container, .mono, .eyebrow) plus .sr-only. Rebuilt after the original file was lost: the
+ * palette is taken from the colours used across the surviving components (ivory, sand, deep sand).
+ */
+
+:root {
+  /* Palette */
+  --ivory: #f5efe0;
+  --ivory-soft: #fbf7ec;
+  --sand: #c8ad8a;
+  --sand-deep: #a68d6c;
+  --cream: #fff6e2;
+  --ink: #1a1613;
+  --brown: #5b4a3a;
+  --line: rgba(26, 22, 19, 0.12);
+  --placeholder: rgba(26, 22, 19, 0.4);
+  --shadow-hairline: 0 0 0 1px rgba(26, 22, 19, 0.08);
+
+  /* Layout */
+  --header-height: 76px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --max-width: 1280px;
+
+  /* Client area ("streaming" look) */
+  --nf-red: #e50914;
+  --nf-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* Dashboards (studio and client work pages) */
+  --c-text: #1a1613;
+  --c-muted: #6f6254;
+  --c-line: rgba(26, 22, 19, 0.1);
+  --c-line-sand: rgba(200, 173, 138, 0.55);
+  --c-surface: #fffdf8;
+  --c-surface-hover: #f8f1e2;
+  --c-raised: #ffffff;
+  --c-glow: rgba(200, 173, 138, 0.35);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  /* Anchors (#gallery, #request…) stop below the floating header. */
+  scroll-padding-top: calc(var(--header-height) + 12px);
+}
+
+/* Next.js sets this while the router moves between pages: no smooth scroll then. */
+html[data-scroll-behavior="smooth"] {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--ivory);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--sand);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+/* ----------------------------------------------------------- Shared classes */
+
+.container {
+  width: min(var(--max-width), 100% - var(--gutter) * 2);
+  margin-inline: auto;
+}
+
+/* Labels, buttons, prices: set in the mono face, small and spaced. */
+.mono {
+  font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* A small label above a heading. */
+.eyebrow {
+  color: var(--sand-deep);
+  letter-spacing: 0.14em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  html[data-scroll-behavior="smooth"] {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

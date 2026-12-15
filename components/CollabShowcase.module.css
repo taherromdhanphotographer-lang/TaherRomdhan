@@ -1,0 +1,888 @@
+.section {
+  position: relative;
+  /* Keeps the background lights behind the content. (No overflow rule here: it would stop the
+     preview from sticking. The backdrop clips itself.) */
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  background: var(--ivory);
+  padding: 88px 0 72px;
+}
+
+/* ---- Background ---- */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+}
+
+/* A grid of fine dots that fades out toward the edges. */
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(166, 141, 108, 0.3) 1px, transparent 1.5px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 10%, transparent 75%);
+}
+
+/* Two big soft lights, a warm sand one and a white one, that wander slowly and come back. */
+.wash {
+  position: absolute;
+  width: 780px;
+  height: 780px;
+  border-radius: 9999px;
+  will-change: transform;
+}
+
+.washA {
+  top: -300px;
+  right: -220px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.36), rgba(200, 173, 138, 0));
+  animation: wash-a 26s ease-in-out infinite alternate;
+}
+
+.washB {
+  bottom: -320px;
+  left: -260px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
+  animation: wash-b 32s ease-in-out infinite alternate;
+}
+
+@keyframes wash-a {
+  to {
+    transform: translate(-34vw, 170px) scale(1.15);
+  }
+}
+
+@keyframes wash-b {
+  to {
+    transform: translate(36vw, -150px) scale(1.2);
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 24px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* The tag is a frosted pill with a live dot, like the one on the hero. */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.eyebrowDot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--sand-deep);
+}
+
+.eyebrowDot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--sand-deep);
+  animation: eyebrow-ping 2.4s ease-out infinite;
+}
+
+@keyframes eyebrow-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+
+  80%,
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+.title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(38px, 5.2vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+/* "together" is set in the same serif italic as the name and the hero, filled with a gradient that
+   slides through the letters (first and last stops match, so the loop has no seam). */
+.accent {
+  font-family: var(--font-hero), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-right: 0.06em;
+  background-image: linear-gradient(
+    100deg,
+    var(--sand-deep) 0%,
+    #d9bf96 25%,
+    var(--sand-deep) 50%,
+    #d9bf96 75%,
+    var(--sand-deep) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: accent-flow 7s linear infinite;
+}
+
+@keyframes accent-flow {
+  from {
+    background-position: 0% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---- Filter pills (same look as the gallery's) ---- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 14px 24px -18px rgba(41, 37, 34, 0.4);
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--brown);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.filter:hover {
+  color: var(--ink);
+}
+
+.filterActive {
+  background: var(--sand);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 8px 14px -8px rgba(166, 141, 108, 0.9);
+}
+
+/* The number of collaborations behind each pill. */
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--ivory);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--brown);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.filterActive .count {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---- Layout: the index on the left, the preview on the right ---- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 64px;
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---- Rows ---- */
+
+/* Each collaboration is a card. At rest it is just type on the page; pointing at it lifts it onto a
+   white card (the preview beside it follows). */
+.row {
+  border: 1px solid transparent;
+  border-radius: 30px;
+  transition:
+    background-color 0.4s ease,
+    border-color 0.4s ease,
+    box-shadow 0.5s ease;
+  animation: row-in 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rowButton {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 24px 16px 24px 20px;
+  border-radius: 30px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  /* Rows that are not the active one step back. */
+  color: #8a8178;
+  transition:
+    color 0.4s ease,
+    padding 0.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.row[data-active],
+.row[data-active]:hover {
+  background: #fff;
+  border-color: rgba(208, 197, 184, 0.7);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 34px 46px -30px rgba(41, 37, 34, 0.42);
+}
+
+/* A short sand bar grows at the left edge of the active card. */
+.rowButton::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 3px;
+  height: 46%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--sand), var(--sand-deep));
+  transform: translateY(-50%) scaleY(0);
+  transition: transform 0.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.row[data-active] .rowButton {
+  color: var(--ink);
+  padding-left: 28px;
+}
+
+.row[data-active] .rowButton::after {
+  transform: translateY(-50%) scaleY(1);
+}
+
+.rowButton:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: -2px;
+}
+
+.number {
+  color: var(--sand-deep);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* "Taher × Partner": the mark of a collaboration, with the × in sand. */
+.lockup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+  color: var(--brown);
+}
+
+.times {
+  color: var(--sand-deep);
+}
+
+.tag {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--brown);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+/* The arrow points up and right at rest and straightens, on a dark disc, for the active row. */
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--brown);
+  transition:
+    background-color 0.4s ease,
+    border-color 0.4s ease,
+    color 0.4s ease,
+    transform 0.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.go svg {
+  transform: rotate(-45deg);
+  transition: transform 0.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.row[data-active] .go {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sand);
+}
+
+.row[data-active] .go svg {
+  transform: rotate(0deg);
+}
+
+.rowButton:active .go {
+  transform: scale(0.92);
+}
+
+/* On phones there is no preview, so each row carries its own thumbnail instead of a number. */
+.thumb {
+  position: relative;
+  display: none;
+}
+
+/* ---- Preview ---- */
+
+.aside {
+  min-width: 0;
+}
+
+/* Stays in view while the list scrolls past it. */
+.stageWrap {
+  position: sticky;
+  top: calc(var(--header-height) + 16px);
+  isolation: isolate;
+}
+
+/* A soft light behind the pair of photographs. */
+.stageWrap::after {
+  content: "";
+  position: absolute;
+  inset: -60px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.38), rgba(200, 173, 138, 0));
+  pointer-events: none;
+}
+
+/* Every collaboration has its own slide; they all sit in the same grid cell (so the preview is as
+   tall as the tallest) and the active one fades in. */
+.stage {
+  display: grid;
+  cursor: pointer;
+}
+
+.slide {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0.6s;
+}
+
+.slide[data-active] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s;
+}
+
+/* Two photographs side by side, the second set lower and tilted the other way, like a pair of prints
+   laid on a table. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.card {
+  --tilt: 0deg;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: 28px;
+  background: var(--sand);
+  box-shadow: 0 34px 50px -30px rgba(41, 37, 34, 0.7);
+  opacity: 0;
+  transform: translate3d(0, 28px, 0) rotate(var(--tilt));
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+
+.cardA {
+  --tilt: -1.5deg;
+}
+
+.cardB {
+  --tilt: 1.5deg;
+  margin-top: 36px;
+}
+
+/* The prints rise into place one after the other. */
+.slide[data-active] .card {
+  opacity: 1;
+  transform: rotate(var(--tilt));
+  transition:
+    opacity 0.7s ease 0.1s,
+    transform 1s cubic-bezier(0.22, 0.7, 0.2, 1) 0.1s;
+}
+
+.slide[data-active] .cardB {
+  transition-delay: 0.22s;
+}
+
+/* Pointing at the preview lifts both prints a little. */
+.stage:hover .slide[data-active] .card {
+  transform: translate3d(0, -6px, 0) rotate(calc(var(--tilt) * 1.6));
+  transition-delay: 0s;
+  transition-duration: 0.6s;
+}
+
+/* A hairline just inside each edge, and a soft shade at the top for the label. */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(26, 22, 19, 0.32) 0%, rgba(26, 22, 19, 0) 28%);
+  pointer-events: none;
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+}
+
+.photo img {
+  transform: scale(1.1);
+  transition: transform 1.6s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.slide[data-active] .photo img {
+  transform: scale(1);
+}
+
+.chip {
+  position: absolute;
+  top: 14px;
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+  color: #fff;
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.category {
+  left: 14px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.year {
+  right: 14px;
+  background: rgba(26, 22, 19, 0.38);
+}
+
+/* ---- Caption: the names, the title and a line about it, under the prints ---- */
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 4px;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+
+/* The caption rises into place a moment after the photographs have arrived. */
+.slide[data-active] .caption {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s ease 0.3s,
+    transform 0.9s cubic-bezier(0.22, 0.7, 0.2, 1) 0.3s;
+}
+
+.stageLockup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+  color: var(--brown);
+}
+
+.stageLockup .times {
+  color: var(--sand-deep);
+}
+
+.stageTitle {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 36px;
+  letter-spacing: -0.8px;
+  color: var(--ink);
+}
+
+.summary {
+  max-width: 40ch;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
+}
+
+.view {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 9999px;
+  background: var(--sand);
+  color: var(--ink);
+  text-transform: uppercase;
+  transition:
+    background-color 0.3s ease,
+    gap 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* The arrow sits in a dark chip inside the pill, and nudges forward when the preview is pointed at. */
+.viewArrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--sand);
+  transition: transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.view svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stage:hover .view {
+  background: #d4ba98;
+  gap: 16px;
+}
+
+.stage:hover .viewArrow {
+  transform: translateX(3px);
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 48px;
+  }
+
+  .rowButton {
+    grid-template-columns: 36px minmax(0, 1fr) 48px;
+  }
+
+  .tag {
+    display: none;
+  }
+
+  .go {
+    width: 48px;
+    height: 48px;
+  }
+
+  .stageTitle {
+    font-size: 26px;
+    line-height: 30px;
+  }
+}
+
+/* Phones and small tablets: no preview. Each collaboration is a card with its own thumbnail. */
+@media (max-width: 860px) {
+  .section {
+    gap: 28px;
+    padding: 56px 0 40px;
+  }
+
+  .wash {
+    width: 480px;
+    height: 480px;
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .title {
+    font-size: 34px;
+    line-height: 40px;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .aside {
+    display: none;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 0;
+  }
+
+  .row,
+  .row[data-active],
+  .row[data-active]:hover {
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    background: #fff;
+    box-shadow: var(--shadow-hairline);
+    overflow: hidden;
+  }
+
+  .rowButton {
+    grid-template-columns: 84px minmax(0, 1fr) 44px;
+    gap: 14px;
+    padding: 10px 14px 10px 10px;
+    border-radius: 26px;
+    color: var(--ink);
+  }
+
+  /* On phones every card is equal: nothing is "active", so the active styles are switched off. */
+  .row[data-active] .rowButton {
+    padding-left: 10px;
+  }
+
+  .rowButton::after {
+    display: none;
+  }
+
+  .number {
+    display: none;
+  }
+
+  .thumb {
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--sand);
+  }
+
+  .name {
+    font-size: 21px;
+    line-height: 25px;
+  }
+
+  /* Narrow cards: just the partner's name, without "Taher ×" in front of it. */
+  .lockup .by,
+  .lockup .times {
+    display: none;
+  }
+
+  .go {
+    width: 44px;
+    height: 44px;
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--sand);
+  }
+
+  .go svg {
+    transform: none;
+  }
+
+  .row[data-active] .go svg {
+    transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The pills share one row across the full width instead of wrapping. */
+  .filters {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .filter {
+    gap: 6px;
+    padding: 4px 6px 4px 10px;
+  }
+}
+
+/* Too narrow for one row of five pills: wrap rather than push the page wider. */
+@media (max-width: 420px) {
+  .filters {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* Keep this block last: it must override the rules above. */
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .wash,
+  .accent,
+  .eyebrowDot::after {
+    animation: none;
+  }
+
+  .row,
+  .viewArrow {
+    transition: none;
+  }
+
+  .rowButton,
+  .rowButton::after,
+  .go,
+  .go svg,
+  .card,
+  .slide,
+  .photo img,
+  .caption,
+  .view,
+  .filter,
+  .count {
+    transition: none;
+  }
+
+  .photo img {
+    transform: none;
+  }
+
+  .caption {
+    transform: none;
+  }
+
+  .stage:hover .slide[data-active] .card {
+    transform: rotate(var(--tilt));
+  }
+}

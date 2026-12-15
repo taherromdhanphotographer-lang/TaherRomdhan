@@ -1,0 +1,260 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* Availability colours: muted green and grey, tuned to sit on the ivory theme. */
+  --open: #5c8a5a;
+  --half: #b8863b;
+  --taken: #b3a798;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.month {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.4px;
+  color: var(--ink);
+}
+
+.nav {
+  display: flex;
+  gap: 8px;
+}
+
+.navButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--ink);
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.navButton:hover:not(:disabled) {
+  background: var(--sand);
+  border-color: var(--sand-deep);
+}
+
+.navButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+  color: var(--brown);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  animation: month-in 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+@keyframes month-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- A day ---- */
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1;
+  min-height: 42px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.day[data-status="open"] .dot {
+  background: var(--open);
+}
+
+/* "1/2": one of the day's two places is taken, so it can still be booked. */
+.count {
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.2px;
+  color: var(--half);
+}
+
+.day[data-status="full"] .count {
+  color: var(--taken);
+}
+
+/* Hover and press only apply to days that can actually be chosen. */
+.day[aria-disabled="false"]:hover {
+  background: var(--ivory);
+  border-color: var(--sand-deep);
+  transform: translateY(-2px);
+}
+
+.day[aria-disabled="false"]:active {
+  transform: scale(0.95);
+}
+
+.day[aria-disabled="true"] {
+  cursor: not-allowed;
+  background: transparent;
+  border-color: transparent;
+  color: #a79b8c;
+}
+
+.day[data-status="full"] .number {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.day[data-status="closed"],
+.day[data-status="unavailable"] {
+  color: #c4b9ab;
+}
+
+.day[data-selected] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.day[data-selected] .dot {
+  background: var(--sand);
+}
+
+.day[data-selected]:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.day[data-selected] .count {
+  color: var(--sand);
+}
+
+/* The days between the first and the last day of the interval. */
+.day[data-between] {
+  background: var(--sand);
+  border-color: var(--sand-deep);
+}
+
+.day[data-between] .count {
+  color: var(--brown);
+}
+
+/* The interval the pointer is about to make. */
+.day[data-preview] {
+  background: var(--ivory);
+  border-style: dashed;
+  border-color: var(--sand-deep);
+}
+
+.day:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
+/* ---- Key ---- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--brown);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.legend [data-status="open"] .swatch {
+  background: var(--open);
+}
+
+.legend [data-status="half"] .swatch {
+  background: linear-gradient(90deg, var(--half) 50%, transparent 50%);
+  border: 1px solid var(--half);
+}
+
+.legend [data-status="full"] .swatch {
+  background: transparent;
+  border: 1px solid var(--taken);
+}
+
+@media (max-width: 720px) {
+  .day {
+    min-height: 40px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  .grid,
+  .weekdays {
+    gap: 4px;
+  }
+}
+
+/* Keep this block last: it must override the rules above. */
+@media (prefers-reduced-motion: reduce) {
+  .grid {
+    animation: none;
+  }
+
+  .day,
+  .navButton {
+    transition: none;
+  }
+
+  .day[aria-disabled="false"]:hover,
+  .day[aria-disabled="false"]:active {
+    transform: none;
+  }
+}

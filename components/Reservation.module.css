@@ -1,0 +1,472 @@
+.section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--ivory);
+  padding: 64px 0;
+}
+
+/* ---- The section's own background ----
+   Full width, behind the card and everything else: two big soft washes of light, flowing lines and
+   bokeh, in warm tones that show on ivory. Everything moves with transform and opacity only. */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* It dissolves into plain ivory at the top and the foot, so there is no line where the section
+     ends and the neighbouring sections begin. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+
+/* Washes: a warm sand light and a white one, drifting slowly across the section and back, so the
+   ivory is never quite the same colour in the same place twice. */
+.wash {
+  position: absolute;
+  width: 860px;
+  height: 860px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.washA {
+  top: -380px;
+  left: -200px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.5), rgba(200, 173, 138, 0));
+  animation: wash-a 24s ease-in-out infinite alternate;
+}
+
+.washB {
+  right: -240px;
+  bottom: -420px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
+  animation: wash-b 30s ease-in-out infinite alternate;
+}
+
+@keyframes wash-a {
+  to {
+    transform: translate(46vw, 120px) scale(1.2);
+  }
+}
+
+@keyframes wash-b {
+  to {
+    transform: translate(-48vw, -110px) scale(1.15);
+  }
+}
+
+/* Lines: the same drawings and loop as the card's (see FlowLines), full width. */
+.bgLines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.bgLinesA {
+  animation: lines-left 110s linear infinite;
+}
+
+.bgLinesB {
+  animation: lines-right 170s linear infinite;
+}
+
+/* Bokeh: out-of-focus discs with a slightly brighter rim, like real lens bokeh, rising through the
+   section on the same keyframes as the card's. */
+.bgBokeh {
+  position: absolute;
+  left: var(--x);
+  bottom: -130px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(240, 214, 168, 0.32) 58%,
+    rgba(200, 173, 138, 0.55) 68%,
+    rgba(200, 173, 138, 0) 73%
+  );
+  filter: blur(var(--blur));
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bokeh-rise var(--dur) linear var(--delay) infinite;
+}
+
+/* One dark card: the slogan and the button, centred, over two slowly drifting lights. */
+.card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 48px;
+  padding: 120px 64px;
+  background: var(--ink);
+  border: 1px solid var(--sand-deep);
+  border-radius: 36px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+/* ---- Background lights ---- */
+
+.glow {
+  position: absolute;
+  z-index: -1;
+  width: 640px;
+  height: 640px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.3), rgba(200, 173, 138, 0));
+  pointer-events: none;
+}
+
+.glowA {
+  top: -300px;
+  left: -160px;
+  animation: drift-a 18s ease-in-out infinite alternate;
+}
+
+.glowB {
+  right: -180px;
+  bottom: -340px;
+  background: radial-gradient(closest-side, rgba(166, 141, 108, 0.32), rgba(166, 141, 108, 0));
+  animation: drift-b 22s ease-in-out infinite alternate;
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate(260px, 120px) scale(1.15);
+  }
+}
+
+@keyframes drift-b {
+  to {
+    transform: translate(-300px, -90px) scale(1.2);
+  }
+}
+
+/* ---- Flowing lines ----
+   Two drawings of smooth waves (see FlowLines), each two periods wide, sliding by exactly one period
+   so the loop has no seam; they go opposite ways at different speeds. transform only. */
+
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.linesA {
+  animation: lines-left 90s linear infinite;
+}
+
+.linesB {
+  animation: lines-right 140s linear infinite;
+}
+
+@keyframes lines-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lines-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ---- Bokeh ----
+   Soft out-of-focus lights that rise from below the card, drift sideways a little, swell, and fade
+   in and out. Each one's place, size, softness, brightness, pace and drift come from the custom
+   properties set on it (see BOKEH in Reservation.tsx). */
+
+.bokeh {
+  position: absolute;
+  z-index: -1;
+  left: var(--x);
+  bottom: -90px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(255, 246, 226, 0.95) 0%,
+    rgba(222, 190, 140, 0.45) 48%,
+    rgba(200, 173, 138, 0) 72%
+  );
+  filter: blur(var(--blur));
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bokeh-rise var(--dur) linear var(--delay) infinite;
+}
+
+@keyframes bokeh-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--alpha);
+  }
+  86% {
+    opacity: var(--alpha);
+  }
+  100% {
+    transform: translate3d(var(--drift), -720px, 0) scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* ---- Slogan ---- */
+
+.slogan {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(40px, 6.6vw, 84px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+
+.line,
+.accent {
+  display: block;
+}
+
+/* The last line: a sand-and-ivory light that keeps moving through the letters. The gradient is
+   filled into the text, so the glow comes from a drop-shadow filter (a text-shadow would show
+   through the transparent fill). Identical first and last colour stops make the loop seamless. */
+.accent {
+  background: linear-gradient(100deg, #c8ad8a 0%, #f8f0e2 25%, #c8ad8a 50%, #f8f0e2 75%, #c8ad8a 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 28px rgba(200, 173, 138, 0.28));
+  animation: shimmer 7s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 0% 0;
+  }
+
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* ---- Button ---- */
+
+.cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 10px 10px 36px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--sand);
+  color: var(--ink);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 18px 32px -16px rgba(200, 173, 138, 0.6);
+  /* A ring of light that spreads out from the button and fades, again and again. */
+  animation: ring 2.8s ease-out infinite;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1),
+    background-color 0.3s ease;
+}
+
+/* A band of light that sweeps across now and then. */
+.cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.6) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: sweep 3.6s ease-in-out infinite;
+}
+
+@keyframes ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(200, 173, 138, 0.55), 0 18px 32px -16px rgba(200, 173, 138, 0.6);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 24px rgba(200, 173, 138, 0), 0 18px 32px -16px rgba(200, 173, 138, 0.6);
+  }
+}
+
+@keyframes sweep {
+  0%,
+  55% {
+    transform: translateX(-130%);
+  }
+
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+.ctaLabel {
+  white-space: nowrap;
+}
+
+.ctaIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--sand);
+  transition:
+    transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1),
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.ctaIcon svg {
+  transition: transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.cta:hover {
+  transform: translateY(-3px) scale(1.03);
+  background: #d4ba98;
+}
+
+.cta:hover .ctaIcon {
+  background: #fff;
+  color: var(--ink);
+  transform: scale(1.06);
+}
+
+.cta:hover .ctaIcon svg {
+  transform: translateX(4px);
+}
+
+.cta:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.cta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 1024px) {
+  .card {
+    padding: 96px 40px;
+  }
+}
+
+@media (max-width: 720px) {
+  .section {
+    padding: 40px 0;
+  }
+
+  .card {
+    gap: 36px;
+    padding: 72px 20px;
+    border-radius: 28px;
+  }
+
+  .glow {
+    width: 420px;
+    height: 420px;
+  }
+
+  .bokeh:nth-of-type(n + 9),
+  .bgBokeh:nth-of-type(n + 9) {
+    display: none;
+  }
+
+  .wash {
+    width: 520px;
+    height: 520px;
+  }
+
+  .cta {
+    gap: 16px;
+    padding-left: 26px;
+    font-size: 13px;
+  }
+
+  .ctaIcon {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+/* Keep this block last: it must override the rules above. */
+@media (prefers-reduced-motion: reduce) {
+  .glow,
+  .lines,
+  .bokeh,
+  .wash,
+  .bgLines,
+  .bgBokeh,
+  .accent,
+  .cta,
+  .cta::before {
+    animation: none;
+  }
+
+  .bokeh,
+  .bgBokeh {
+    bottom: auto;
+    top: calc(20% + var(--size));
+    opacity: calc(var(--alpha) * 0.6);
+  }
+
+  .cta,
+  .ctaIcon,
+  .ctaIcon svg {
+    transition: none;
+  }
+
+  .cta:hover,
+  .cta:hover .ctaIcon,
+  .cta:hover .ctaIcon svg,
+  .cta:active {
+    transform: none;
+  }
+}

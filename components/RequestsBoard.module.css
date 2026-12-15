@@ -1,0 +1,189 @@
+/* The requests from the website: one card per reservation or collaboration proposal, newest first.
+   The panel, the pill, the avatar and the buttons come from Dash.module.css. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The white panel is Dash's .card; this only lays out what is inside it. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px;
+}
+
+/* ---- Who, and when ---- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.who {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 26px;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  align-self: flex-start;
+  max-width: 100%;
+  border-radius: 4px;
+  color: var(--brown);
+  font-size: 14px;
+  line-height: 22px;
+  text-decoration: underline;
+  text-decoration-color: var(--c-line-sand);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  transition:
+    color 0.2s ease,
+    text-decoration-color 0.2s ease;
+}
+
+.email:hover {
+  color: var(--ink);
+  text-decoration-color: var(--sand-deep);
+}
+
+.email:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+.when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ago {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+/* ---- What was asked ---- */
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px 28px;
+  margin: 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--c-line);
+}
+
+.detail {
+  min-width: 0;
+  margin: 0;
+}
+
+.detail dt {
+  margin: 0 0 4px;
+  /* Brown rather than the sand of .eyebrow, so the small label stays readable on white. */
+  color: var(--c-muted);
+}
+
+.detail dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+/* The visitor's own words. */
+.message {
+  padding: 14px 18px;
+  border-left: 3px solid var(--sand);
+  border-radius: 4px 14px 14px 4px;
+  background: var(--ivory-soft);
+  font-size: 15.5px;
+  line-height: 25px;
+  color: var(--c-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A heads-up in amber: for instance, the days asked for are already full. */
+.warning {
+  padding: 12px 16px;
+  border: 1px solid rgba(201, 138, 43, 0.45);
+  border-radius: 14px;
+  background: rgba(201, 138, 43, 0.12);
+  font-size: 14px;
+  line-height: 22px;
+  color: #6b4710;
+}
+
+/* ---- What can be done about it ---- */
+
+.actions {
+  padding-top: 2px;
+}
+
+.actions form {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .card {
+    gap: 16px;
+    padding: 18px 16px;
+  }
+
+  /* The time and status drop under the name, on one line. */
+  .when {
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+
+  /* The buttons share the width in pairs. */
+  .actions > a,
+  .actions > form {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .actions > a,
+  .actions > form > button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .email {
+    transition: none;
+  }
+}

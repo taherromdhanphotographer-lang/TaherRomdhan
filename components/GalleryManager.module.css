@@ -1,0 +1,265 @@
+/* The gallery in the dashboard: one card per category, with its projects inside it, and in each
+   project's form the photographs it holds. The round order buttons come from CollabManager.module.css. */
+
+.totals {
+  color: var(--sand-deep);
+}
+
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category {
+  overflow: hidden;
+}
+
+/* ---- A category: its name, and the buttons that move, rename or delete it ---- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ivory-soft);
+}
+
+.headText {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The two order buttons, side by side. */
+.order {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- Its projects ---- */
+
+.projects {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 22px;
+}
+
+.project + .project {
+  border-top: 1px solid var(--line);
+}
+
+.number {
+  min-width: 26px;
+  color: var(--sand-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.cover {
+  position: relative;
+  width: 72px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ivory);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.projectName {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.projectMeta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+.noProjects {
+  padding: 22px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
+}
+
+.foot {
+  display: flex;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---- In a project's form: the photographs it holds, in order ---- */
+
+.chosenBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chosenItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 84px;
+}
+
+.chosenThumb {
+  position: relative;
+  display: block;
+  width: 84px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 2px solid var(--sand-deep);
+  border-radius: 12px;
+  background: var(--ivory);
+}
+
+.chosenTag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--ink);
+  font-size: 11px;
+  line-height: 14px;
+  color: #fff;
+}
+
+.chosenButtons {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--ink);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.mini svg {
+  width: 13px;
+  height: 13px;
+}
+
+.mini:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.mini:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
+.mini:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .head,
+  .project {
+    padding-inline: 16px;
+  }
+
+  .project {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .order {
+    grid-column: 2;
+  }
+
+  .actions {
+    grid-column: 3;
+  }
+
+  .cover {
+    width: 60px;
+  }
+
+  .foot,
+  .noProjects {
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini {
+    transition: none;
+  }
+}

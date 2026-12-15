@@ -1,0 +1,36 @@
+{
+  "name": "taherromdhan",
+  "version": "1.0.0",
+  "description": "",
+  "homepage": "https://github.com/taherromdhanphotographer-lang/TaherRomdhan#readme",
+  "bugs": {
+    "url": "https://github.com/taherromdhanphotographer-lang/TaherRomdhan/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/taherromdhanphotographer-lang/TaherRomdhan.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,278 @@
+/* The studio's works, grouped by stage, and the photo picker of a work's form. The picker is shared:
+   the collaboration and gallery forms use .picker, .thumbs, .thumb and .order from here too. */
+
+/* ---- The works, one block per stage ---- */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--sand-deep);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.hint {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+/* The button of the "add a client first" panel, a little apart from its text. */
+.emptyAction {
+  margin-top: 12px;
+}
+
+.nothing {
+  padding: 18px 22px;
+  border: 1px dashed var(--line);
+  border-radius: 20px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 22px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.cover {
+  position: relative;
+  width: 72px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ivory);
+}
+
+/* A work with no photograph yet. */
+.noCover {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(135deg, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    var(--ivory-soft);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 25px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+  overflow-wrap: anywhere;
+}
+
+.media {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--sand-deep);
+}
+
+.warn {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 19px;
+  color: #c98a2b;
+}
+
+.actions {
+  justify-content: flex-end;
+}
+
+/* ---- In the form ---- */
+
+.fieldHint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--brown);
+}
+
+.videos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.videos legend {
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.videoList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.check input:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+/* ---- The photo picker: the library as a grid of photographs to tap ---- */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The legend sits above the grid; it is not a flex item, so the gap does not space it. */
+.picker legend {
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px;
+  max-height: 340px;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--ivory-soft);
+}
+
+.thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--ivory);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.thumb:hover {
+  border-color: var(--sand);
+}
+
+.thumb:active {
+  transform: scale(0.97);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
+.thumb[aria-pressed="true"] {
+  border-color: var(--sand-deep);
+  box-shadow: 0 0 0 2px rgba(166, 141, 108, 0.35);
+}
+
+/* Where the photograph comes in the project: "Cover", then 2, 3, … */
+.order {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--ink);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .cover {
+    width: 60px;
+  }
+
+  .nothing {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+
+  .thumb:active {
+    transform: none;
+  }
+}

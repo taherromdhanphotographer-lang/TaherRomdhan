@@ -1,0 +1,39 @@
+/*
+ * The client area is the site's own look turned dark: a warm near-black page, the ivory as the text,
+ * the sand as the one accent (all from globals.css), with the flowing-line backdrop (ClientBackdrop)
+ * drifting behind the content. The tokens below are shared by ClientStage and the loading screen.
+ */
+
+.root {
+  /* The side margin of the content, as on the rest of the site. */
+  --gutter: clamp(20px, 4vw, 40px);
+
+  --c-bg: #12100e;
+  --c-raised: #1b1816;
+  /* A pill or a card: ivory at a whisper over the page. */
+  --c-surface: rgba(243, 237, 228, 0.06);
+  --c-surface-hover: rgba(243, 237, 228, 0.11);
+  --c-line: rgba(243, 237, 228, 0.14);
+  --c-line-sand: rgba(200, 173, 138, 0.5);
+  --c-text: #f3ede4;
+  --c-muted: rgba(243, 237, 228, 0.66);
+  --c-glow: rgba(200, 173, 138, 0.38);
+
+  min-height: 100dvh;
+  /* Its own stacking context, so the backdrop (z-index: -1) lands above this background and below the content. */
+  isolation: isolate;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* The focus ring is the lighter sand, to show on the dark. */
+.root :focus-visible {
+  outline-color: var(--sand);
+}
+
+/* The page behind (overscroll, scroll bars, native controls) is dark too. */
+:global(html):has(.root) {
+  background: #12100e;
+  color-scheme: dark;
+}

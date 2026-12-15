@@ -1,0 +1,1019 @@
+/*
+ * The client area, laid out like a streaming service and dressed like the site, turned dark: a warm
+ * near-black page, the ivory as the text, the sand as the one accent, translucent pills with a hairline
+ * border, a soft sand glow where something is lit, the display font for headings and the mono font for
+ * labels. The colours are tokens from layout.module.css (--c-*) and globals.css (--sand, --ivory ...).
+ */
+
+.stage {
+  min-height: 100dvh;
+}
+
+.stage h1:focus,
+.stage h2:focus {
+  outline: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The site's own width: content lines up with the bar. */
+.hero,
+.tabs,
+.rowSection,
+.photosBody {
+  width: min(1200px, calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
+}
+
+/* ------------------------------------------------------------ Top bar */
+
+/* The site's floating pill, dark: a solid warm black (content scrolls under it), a hairline, a lit top edge. */
+.bar {
+  position: sticky;
+  top: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(1200px, calc(100% - 2 * var(--gutter)));
+  margin: 24px auto 0;
+  padding: 8px 8px 8px 24px;
+  background: #1b1816;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 44px -18px rgba(0, 0, 0, 0.85);
+}
+
+/* The studio's name, as the site's logo: a glowing sand dot and the name in the display font. */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  color: var(--c-text);
+}
+
+.logo::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--sand);
+  box-shadow: 0 0 12px 1px rgba(200, 173, 138, 0.75);
+}
+
+button.logo {
+  cursor: pointer;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.navLink {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-muted);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.navLink:hover,
+.navLink[aria-current="page"] {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.signOutForm {
+  display: flex;
+}
+
+/* As the site's dark sidebar has it: an outline that fills with ivory on hover. */
+.signOut {
+  padding: 8px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  background: transparent;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--c-text);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.signOut:hover {
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--ink);
+}
+
+/* ------------------------------------------------ "What are we watching?" */
+
+.browse {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* On this screen the bar is only the logo: a small pill in the corner. */
+.browseBar {
+  width: min(1200px, calc(100% - 2 * var(--gutter)));
+  margin: 24px auto 0;
+}
+
+.browseBar .logo {
+  padding: 10px 22px 10px 20px;
+  background: #1b1816;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 44px -18px rgba(0, 0, 0, 0.85);
+}
+
+.browseBody {
+  display: flex;
+  /* Fills the window under the bar; with rows of videos below it, the page simply gets longer. */
+  flex: 1 0 auto;
+  min-height: calc(100dvh - 82px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 5.5vh, 56px);
+  padding: 0 var(--gutter) 9vh;
+  text-align: center;
+}
+
+.browseHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+/* The site's mono label, between two fine sand lines. */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  text-transform: uppercase;
+  color: var(--sand);
+}
+
+.eyebrow::before,
+.eyebrow::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(to right, rgba(200, 173, 138, 0), var(--sand));
+}
+
+.eyebrow::after {
+  transform: scaleX(-1);
+}
+
+.browseHead > *,
+.browseActions {
+  animation: rise 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+.browseTitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(36px, 5.6vw, 76px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  color: var(--c-text);
+  text-wrap: balance;
+  animation-delay: 0.08s;
+}
+
+/* The client's name, in the site's sand that shimmers (lighter than on ivory, to glow on the dark). */
+.accent {
+  background: linear-gradient(100deg, #c8ad8a 0%, #f3dfba 30%, #c8ad8a 60%, #f3dfba 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  /* Room for the descender of letters like "y", which the clipped background would otherwise cut off. */
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+  animation: shimmer 9s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.emptyText {
+  max-width: 40ch;
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--c-muted);
+}
+
+/* The tiles: rounded squares that sit in the dark and light up when you reach them. */
+.profiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(16px, 2.4vw, 36px);
+  max-width: 1100px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile {
+  /* They rise in one after another. */
+  animation: rise 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation-delay: calc(0.2s + min(var(--i, 0), 12) * 80ms);
+}
+
+/* While the spinner screen of the first load is up (see ClientIntro) the page waits out of sight. */
+:global(html[data-intro="on"]) .profile,
+:global(html[data-intro="on"]) .browseHead > *,
+:global(html[data-intro="on"]) .browseActions {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.profileButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: clamp(104px, 12vw, 176px);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-muted);
+  transition: color 0.2s ease;
+}
+
+.avatar {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 28px;
+  background: var(--c-raised);
+  box-shadow: 0 24px 40px -26px rgba(0, 0, 0, 0.95);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.35s ease,
+    transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* A soft shade from below, so the tile has depth and the picture is calmer. */
+.avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(18, 16, 14, 0.55), rgba(18, 16, 14, 0) 55%);
+  pointer-events: none;
+}
+
+.avatarMedia {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.profileName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A soft shade, so the name reads over a bright part of a photograph passing behind. */
+  text-shadow: 0 1px 14px rgba(13, 11, 10, 0.9);
+}
+
+/* The one under the pointer (or the keyboard) lifts, glows sand, and its name lights up. */
+.profileButton:hover .avatar,
+.profileButton:focus-visible .avatar {
+  border-color: var(--c-line-sand);
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.35),
+    0 30px 60px -22px var(--c-glow);
+  transform: translateY(-6px);
+}
+
+.profileButton:hover .avatarMedia,
+.profileButton:focus-visible .avatarMedia {
+  transform: scale(1.06);
+}
+
+.profileButton:hover,
+.profileButton:focus-visible {
+  color: var(--c-text);
+}
+
+.profileButton:focus-visible {
+  outline: none;
+}
+
+.profileButton:focus-visible .avatar {
+  outline: 2px solid var(--sand);
+  outline-offset: 3px;
+}
+
+/* "Watch photos" (the sand pill) and "Sign out" (the secondary pill), side by side under the tiles. */
+.browseActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  animation-delay: 0.5s;
+}
+
+/* How many photographs there are, as a small pill inside the button. */
+.playCount {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: rgba(41, 37, 34, 0.14);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Sign out", in the place Netflix has "Manage profiles": the site's secondary pill. */
+.manage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 26px;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  background: var(--c-surface);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--c-text);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.manage:hover {
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------- A video's page */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 72px);
+  margin-top: clamp(28px, 7vh, 72px);
+}
+
+/* A wide sand light behind the picture, like a lit screen in a dark room. */
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: -12%;
+  width: 66%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.3), rgba(200, 173, 138, 0));
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.heroCopy > * {
+  animation: rise 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+.heroCopy > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.heroCopy > :nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.heroCopy > :nth-child(4) {
+  animation-delay: 0.2s;
+}
+
+.heroCopy > :nth-child(5) {
+  animation-delay: 0.26s;
+}
+
+/* "VIDEO", with a small glowing sand dot, as the site's labels have. */
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  text-transform: uppercase;
+  color: var(--sand);
+}
+
+.mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--sand);
+  box-shadow: 0 0 10px 1px rgba(200, 173, 138, 0.75);
+}
+
+.heroTitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(38px, 5.2vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  color: var(--c-text);
+  text-wrap: balance;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--c-muted);
+}
+
+/* The month is the brightest, as a release year is on a title page. */
+.meta span:first-child {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.synopsis {
+  display: -webkit-box;
+  max-width: 46ch;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--c-muted);
+  text-shadow: 0 1px 14px rgba(13, 11, 10, 0.9);
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* The site's two buttons: a sand pill that glows, and a translucent pill with a hairline border. */
+.play,
+.moreInfo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 26px;
+  border-radius: 9999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.play {
+  border: 0;
+  background: var(--sand);
+  color: var(--ink);
+  box-shadow: 0 12px 32px -10px rgba(200, 173, 138, 0.65);
+}
+
+.play:hover {
+  background: #d9c3a0;
+  box-shadow: 0 16px 40px -10px rgba(200, 173, 138, 0.85);
+  transform: translateY(-1px);
+}
+
+.moreInfo {
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+
+.moreInfo:hover {
+  border-color: var(--c-line-sand);
+  background: var(--c-surface-hover);
+}
+
+.play:active,
+.moreInfo:active {
+  transform: scale(0.97);
+}
+
+/* The picture: a rounded frame with a fine sand edge. A landscape video fills it; a tall one gets a tall frame. */
+.heroMedia {
+  position: relative;
+  width: 100%;
+  /* The frame takes the video's own shape (--ratio, set once its size is known), so nothing is cropped. */
+  aspect-ratio: var(--ratio, 16 / 9);
+  max-height: min(72dvh, 640px);
+  overflow: hidden;
+  border: 1px solid rgba(200, 173, 138, 0.32);
+  border-radius: 32px;
+  background: var(--c-raised);
+  box-shadow:
+    0 40px 100px -30px rgba(0, 0, 0, 0.9),
+    0 0 90px -34px var(--c-glow);
+  animation: rise 0.9s cubic-bezier(0.22, 0.7, 0.2, 1) 0.1s both;
+}
+
+.heroVideo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.title[data-portrait] .heroMedia {
+  justify-self: center;
+  width: auto;
+  height: min(72dvh, 640px);
+  aspect-ratio: var(--ratio, 9 / 16);
+}
+
+/* "Overview · More like this · Photos": the site's pill tabs. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  margin-top: clamp(28px, 6vh, 56px);
+  padding: 4px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+}
+
+.tab {
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-muted);
+  text-align: center;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.tab:hover {
+  color: var(--c-text);
+}
+
+.tab[aria-current] {
+  background: var(--sand);
+  color: var(--ink);
+}
+
+/* More videos, as a row of squares. */
+.rowSection {
+  padding: clamp(32px, 6vh, 56px) 0 0;
+  scroll-margin-top: 90px;
+}
+
+.rowSection:last-child {
+  padding-bottom: 12vh;
+}
+
+.rowTitle {
+  margin: 0 0 18px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--c-text);
+}
+
+.row {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  /* Room for the lift and the glow of a tile, which an overflow container would clip. */
+  padding: 10px 6px 12px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(243, 237, 228, 0.25) transparent;
+}
+
+.row .profileButton {
+  align-items: stretch;
+  width: clamp(150px, 17vw, 230px);
+  text-align: left;
+}
+
+/* ----------------------------------------------------------- Photos */
+
+.photosBody {
+  padding: clamp(32px, 6vh, 64px) 0 12vh;
+}
+
+.photosHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: clamp(20px, 4vh, 36px);
+}
+
+.photosTitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(38px, 5.2vw, 68px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  color: var(--c-text);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sand);
+}
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 18vw, 250px), 1fr));
+  gap: clamp(10px, 1.6vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photoItem {
+  position: relative;
+  animation: rise 0.7s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 50ms);
+}
+
+.photoButton {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 24px;
+  background: var(--c-raised);
+  box-shadow: 0 24px 40px -26px rgba(0, 0, 0, 0.95);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.35s ease,
+    transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.photoButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(18, 16, 14, 0.5), rgba(18, 16, 14, 0) 45%);
+  pointer-events: none;
+}
+
+.photoItem:hover .photoButton {
+  border-color: var(--c-line-sand);
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.3),
+    0 30px 60px -24px var(--c-glow);
+  transform: translateY(-4px);
+}
+
+.photoSave {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(243, 237, 228, 0.22);
+  border-radius: 9999px;
+  background: rgba(18, 16, 14, 0.6);
+  color: var(--c-text);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.photoSave:hover {
+  background: var(--sand);
+  border-color: var(--sand);
+  color: var(--ink);
+}
+
+/* ----------------------------------------------------- Photo viewer */
+
+/* Full screen, on the warm black, like the site's gallery viewer. */
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #0d0b0a;
+  color: #fff;
+}
+
+.viewer::backdrop {
+  background: #0d0b0a;
+}
+
+/* The page behind keeps a gutter for its scroll bar while a dialog is open (globals.css); beside a full-screen viewer it would show as a pale strip. */
+:global(html):has(.viewer[open]) {
+  scrollbar-gutter: auto;
+}
+
+.viewerFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.viewerImage {
+  animation: fade 0.35s ease both;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.viewerTop {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px clamp(12px, 3vw, 36px) 40px;
+  background: linear-gradient(to bottom, rgba(13, 11, 10, 0.8), rgba(13, 11, 10, 0));
+}
+
+.viewerCount {
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid rgba(200, 173, 138, 0.35);
+  border-radius: 9999px;
+  background: rgba(18, 16, 14, 0.6);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.viewerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(200, 173, 138, 0.35);
+  border-radius: 9999px;
+  background: rgba(18, 16, 14, 0.6);
+  color: #fff;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.viewerButton:hover {
+  background: var(--sand);
+  border-color: var(--sand);
+  color: var(--ink);
+}
+
+.viewerButton:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.viewerPrev,
+.viewerNext {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+}
+
+.viewerPrev {
+  left: clamp(8px, 2vw, 28px);
+}
+
+.viewerNext {
+  right: clamp(8px, 2vw, 28px);
+}
+
+/* ------------------------------------------------------------ Phones */
+
+@media (max-width: 860px) {
+  /* The picture on top, the words under it. */
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .hero::before {
+    top: 24%;
+    right: -30%;
+    width: 120%;
+  }
+
+  .heroMedia {
+    order: -1;
+  }
+
+  .title[data-portrait] .heroMedia {
+    height: min(62dvh, 520px);
+  }
+}
+
+@media (max-width: 720px) {
+  .nav {
+    display: none;
+  }
+
+  .signOutForm {
+    margin-left: auto;
+  }
+
+  .bar {
+    margin-top: 12px;
+    padding-left: 18px;
+  }
+
+  .browseBar {
+    margin-top: 12px;
+  }
+
+  .browseBody {
+    min-height: calc(100dvh - 70px);
+  }
+
+  .photoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .photoButton {
+    border-radius: 20px;
+  }
+
+  .profileButton {
+    width: clamp(112px, 36vw, 150px);
+  }
+
+  .avatar {
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile,
+  .browseHead > *,
+  .browseActions,
+  .heroCopy > *,
+  .heroMedia,
+  .photoItem,
+  .viewerImage {
+    animation: none;
+  }
+
+  .accent {
+    animation: none;
+  }
+
+  .avatar,
+  .avatarMedia,
+  .photoButton {
+    transition: none;
+  }
+
+  .profileButton:hover .avatar,
+  .profileButton:focus-visible .avatar,
+  .profileButton:hover .avatarMedia,
+  .profileButton:focus-visible .avatarMedia,
+  .photoItem:hover .photoButton {
+    transform: none;
+  }
+}
+
+/* The photographs screen: a plain section, the content sits in .photosBody. */
+.photos {
+  min-height: 100dvh;
+}

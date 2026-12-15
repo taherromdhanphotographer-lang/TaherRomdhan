@@ -1,0 +1,303 @@
+/* The full-screen player: the site's warm black, with a sand progress bar. */
+
+.dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #14110f;
+  color: #fff;
+}
+
+.dialog::backdrop {
+  background: #14110f;
+}
+
+/* The page behind keeps a gutter for its scroll bar while a dialog is open (globals.css); beside the full-screen player it would show as a pale strip. */
+:global(html):has(.dialog[open]) {
+  scrollbar-gutter: auto;
+}
+
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #14110f;
+}
+
+/* Nothing to see on the pointer while the controls are away. */
+.root:not([data-awake]) {
+  cursor: none;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #14110f;
+}
+
+/* ---- Top: back, and the title ---- */
+
+.top,
+.bottom {
+  position: absolute;
+  inset-inline: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.root[data-awake] .top,
+.root[data-awake] .bottom {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.top {
+  top: 0;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 8px;
+  padding: 18px clamp(14px, 3vw, 40px) 56px;
+  background: linear-gradient(to bottom, rgba(20, 17, 15, 0.8), rgba(20, 17, 15, 0));
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(16px, 1.7vw, 24px);
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The big play button, while paused ---- */
+
+.bigPlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  padding-left: 6px;
+  border: 2px solid var(--sand);
+  border-radius: 9999px;
+  background: rgba(20, 17, 15, 0.5);
+  color: #fff;
+  transform: translate(-50%, -50%);
+  transition:
+    background-color 0.2s ease,
+    transform 0.25s ease;
+}
+
+.bigPlay:hover {
+  background: var(--sand);
+  color: var(--ink);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+/* ---- Bottom: the sand bar, and the buttons ---- */
+
+.bottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 64px clamp(14px, 3vw, 40px) clamp(10px, 2vh, 24px);
+  background: linear-gradient(to top, rgba(20, 17, 15, 0.9), rgba(20, 17, 15, 0));
+}
+
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.time {
+  flex: none;
+  min-width: 56px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-align: right;
+}
+
+/* The slider: a pale track, sand up to the position, and a sand dot. */
+.range {
+  flex: 1;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--sand) var(--played, 0%), rgba(255, 255, 255, 0.28) var(--played, 0%));
+}
+
+.range::-moz-range-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.range::-moz-range-progress {
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--sand);
+}
+
+.range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -5.5px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--sand);
+  transition: transform 0.15s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--sand);
+}
+
+.range:hover::-webkit-slider-thumb,
+.range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+.range:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 1vw, 10px);
+}
+
+.icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.icon:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.08);
+}
+
+/* The "10" inside a skip arrow. */
+.skipNumber {
+  position: absolute;
+  font-weight: 700;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* A button with a word, like "Next video". */
+.labelled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(200, 173, 138, 0.35);
+  border-radius: 9999px;
+  background: transparent;
+  color: #fff;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.labelled:hover {
+  background: var(--sand);
+  border-color: var(--sand);
+  color: var(--ink);
+}
+
+.icon:focus-visible,
+.labelled:focus-visible,
+.bigPlay:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .labelled span {
+    display: none;
+  }
+
+  .labelled {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top,
+  .bottom,
+  .icon,
+  .bigPlay {
+    transition: none;
+  }
+}

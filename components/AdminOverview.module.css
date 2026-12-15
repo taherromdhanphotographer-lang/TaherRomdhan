@@ -1,0 +1,245 @@
+/* The studio's overview: the numbers at a glance, then short lists that link to the pages behind them. */
+
+/* ---- The numbers ---- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 18px;
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.stat:hover {
+  background: var(--c-surface-hover);
+  transform: translateY(-2px);
+}
+
+/* Something is waiting for an answer: a sand edge, nothing louder. */
+.stat[data-hot] {
+  border-color: var(--sand-deep);
+}
+
+.statLabel {
+  line-height: 1.4;
+}
+
+.statValue {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(34px, 9vw, 48px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.statHint {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+/* ---- Works by stage: one cell per stage, each a link to it ---- */
+
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.pipeline li {
+  border-top: 1px solid var(--line);
+}
+
+.pipeline li:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.pipeline li:nth-child(even) {
+  border-left: 1px solid var(--line);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 18px 20px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.stage:hover {
+  background: var(--c-surface-hover);
+}
+
+.stage:focus-visible,
+.item:focus-visible {
+  outline-offset: -3px;
+}
+
+.stageCount {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stageLabel {
+  color: var(--sand-deep);
+}
+
+/* ---- Short lists ---- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.item:hover {
+  background: var(--c-surface-hover);
+}
+
+.itemText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.itemTitle {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.itemMeta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+  overflow-wrap: anywhere;
+}
+
+/* The day and the time of a coming-up entry. */
+.date {
+  flex: none;
+  min-width: 64px;
+  color: var(--sand-deep);
+}
+
+.time {
+  flex: none;
+  color: var(--brown);
+  text-align: right;
+}
+
+.more {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
+@media (min-width: 640px) {
+  .pipeline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pipeline li,
+  .pipeline li:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .pipeline li + li {
+    border-left: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .stat {
+    padding: 22px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 420px) {
+  .item {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .date {
+    min-width: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat,
+  .stage,
+  .item {
+    transition: none;
+  }
+
+  .stat:hover {
+    transform: none;
+  }
+}

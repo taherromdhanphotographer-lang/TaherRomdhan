@@ -1,0 +1,201 @@
+/* The floating bar: transparent over the hero, a frosted ivory strip once the page scrolls. It is
+   --header-height tall, and the sections below pad their tops by that much (see globals.css). */
+
+.header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease,
+    backdrop-filter 0.3s ease;
+}
+
+.header[data-scrolled] {
+  background: rgba(245, 239, 224, 0.82);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.brand {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 9999px;
+  color: var(--ink);
+  text-decoration: none;
+  opacity: 0.72;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.link:hover,
+.link[aria-current="page"] {
+  opacity: 1;
+  background: rgba(200, 173, 138, 0.28);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--cream);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.cta:hover {
+  background: var(--brown);
+  transform: translateY(-1px);
+}
+
+.ctaInMenu {
+  display: none;
+}
+
+.toggle {
+  display: none;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.toggleBars,
+.toggleBars::before {
+  position: absolute;
+  left: 13px;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  transition:
+    transform 0.25s ease,
+    top 0.25s ease;
+}
+
+.toggleBars {
+  top: 20px;
+}
+
+.toggleBars::before {
+  content: "";
+  top: -6px;
+  left: 0;
+}
+
+.header[data-open] .toggleBars {
+  transform: rotate(45deg);
+}
+
+.header[data-open] .toggleBars::before {
+  top: 0;
+  transform: rotate(90deg);
+}
+
+/* ---- Phones and small tablets: the links fold into a sheet under the bar ---- */
+@media (max-width: 860px) {
+  .toggle {
+    display: block;
+  }
+
+  .ctaInBar {
+    display: none;
+  }
+
+  .ctaInMenu {
+    display: inline-flex;
+    margin-top: 12px;
+  }
+
+  .nav {
+    position: absolute;
+    inset: var(--header-height) 0 auto 0;
+    margin: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px var(--gutter) 24px;
+    background: rgba(245, 239, 224, 0.97);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 30px -18px rgba(26, 22, 19, 0.35);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .header[data-open] .nav {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .links {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .link {
+    display: block;
+    padding: 16px 4px;
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    opacity: 1;
+  }
+
+  .link:hover,
+  .link[aria-current="page"] {
+    background: transparent;
+    color: var(--sand-deep);
+  }
+}

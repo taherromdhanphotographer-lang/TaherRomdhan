@@ -1,0 +1,187 @@
+/* The animated page behind the client's area. It is fixed to the window and sits behind everything
+   (the page's own background is painted below it: .client in DashShell is an isolated stacking
+   context). Only transform and opacity move, so it costs the scrolling photographs next to nothing. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* How far a light travels: the height of the window and a little more. */
+  --rise: calc(100vh + 260px);
+}
+
+/* Washes: a sand light, a white one and a deeper sand one, drifting slowly across the page and back,
+   so the ivory is never quite the same colour in the same place twice. */
+.wash {
+  position: absolute;
+  width: 860px;
+  height: 860px;
+  border-radius: 9999px;
+  will-change: transform;
+}
+
+.washA {
+  top: -320px;
+  left: -220px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.5), rgba(200, 173, 138, 0));
+  animation: wash-a 24s ease-in-out infinite alternate;
+}
+
+.washB {
+  right: -260px;
+  bottom: -380px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
+  animation: wash-b 30s ease-in-out infinite alternate;
+}
+
+.washC {
+  top: 28%;
+  right: -300px;
+  width: 700px;
+  height: 700px;
+  background: radial-gradient(closest-side, rgba(166, 141, 108, 0.26), rgba(166, 141, 108, 0));
+  animation: wash-c 36s ease-in-out infinite alternate;
+}
+
+@keyframes wash-a {
+  to {
+    transform: translate(46vw, 140px) scale(1.2);
+  }
+}
+
+@keyframes wash-b {
+  to {
+    transform: translate(-40vw, -120px) scale(1.15);
+  }
+}
+
+@keyframes wash-c {
+  to {
+    transform: translate(-34vw, 160px) scale(1.25);
+  }
+}
+
+/* Lines: each drawing is two periods wide; sliding it by exactly half its width loops with no seam. */
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+  will-change: transform;
+}
+
+.linesA {
+  animation: lines-left 110s linear infinite;
+}
+
+.linesB {
+  animation: lines-right 170s linear infinite;
+}
+
+@keyframes lines-left {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes lines-right {
+  from {
+    transform: translateX(-50%);
+  }
+}
+
+/* Lights: out-of-focus discs with a slightly brighter rim, like real lens bokeh. */
+.light {
+  position: absolute;
+  left: var(--x);
+  bottom: -130px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(240, 214, 168, 0.32) 58%,
+    rgba(200, 173, 138, 0.55) 68%,
+    rgba(200, 173, 138, 0) 73%
+  );
+  filter: blur(var(--blur));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: light-rise var(--dur) linear var(--delay) infinite;
+}
+
+@keyframes light-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--alpha);
+  }
+  86% {
+    opacity: var(--alpha);
+  }
+  100% {
+    transform: translate3d(var(--drift), calc(var(--rise) * -1), 0) scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* ---- On a dark page: the washes are sand glows, the lights small warm embers. ---- */
+
+.backdrop[data-tone="dark"] .washA {
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.2), rgba(200, 173, 138, 0));
+}
+
+.backdrop[data-tone="dark"] .washB {
+  background: radial-gradient(closest-side, rgba(166, 141, 108, 0.16), rgba(166, 141, 108, 0));
+}
+
+.backdrop[data-tone="dark"] .washC {
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.1), rgba(200, 173, 138, 0));
+}
+
+.backdrop[data-tone="dark"] .light {
+  background: radial-gradient(
+    circle,
+    rgba(255, 238, 205, 0.4) 0%,
+    rgba(200, 173, 138, 0.18) 58%,
+    rgba(200, 173, 138, 0.32) 68%,
+    rgba(200, 173, 138, 0) 73%
+  );
+}
+
+@media (max-width: 720px) {
+  .wash {
+    width: 520px;
+    height: 520px;
+  }
+
+  .washC {
+    display: none;
+  }
+
+  .light[data-extra] {
+    display: none;
+  }
+}
+
+/* Nothing moves: the lights and washes just sit, faintly. */
+@media (prefers-reduced-motion: reduce) {
+  .wash,
+  .lines,
+  .light {
+    animation: none;
+  }
+
+  .light {
+    bottom: auto;
+    top: calc(20% + var(--size));
+    opacity: calc(var(--alpha) * 0.6);
+  }
+}

@@ -1,0 +1,59 @@
+/* Soft out-of-focus lights that rise from below their box, drift sideways a little, swell, and fade
+   in and out. Each one's place, size, softness, brightness, pace and drift come from the custom
+   properties set on it (see Bokeh.tsx). They sit behind the box's content (z-index: -1), so the box
+   needs `isolation: isolate`. transform and opacity only. */
+
+.bokeh {
+  position: absolute;
+  z-index: -1;
+  left: var(--x);
+  bottom: -90px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 32%,
+    rgba(255, 246, 226, 0.95) 0%,
+    rgba(222, 190, 140, 0.45) 48%,
+    rgba(200, 173, 138, 0) 72%
+  );
+  filter: blur(var(--blur));
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: bokeh-rise var(--dur) linear var(--delay) infinite;
+}
+
+@keyframes bokeh-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--alpha);
+  }
+  86% {
+    opacity: var(--alpha);
+  }
+  100% {
+    transform: translate3d(var(--drift), calc(var(--rise) * -1), 0) scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* Phones: fewer lights. */
+@media (max-width: 720px) {
+  .bokeh[data-extra] {
+    display: none;
+  }
+}
+
+/* Nothing moves: the lights just sit, faintly. */
+@media (prefers-reduced-motion: reduce) {
+  .bokeh {
+    bottom: auto;
+    top: calc(20% + var(--size));
+    opacity: calc(var(--alpha) * 0.6);
+    animation: none;
+  }
+}
