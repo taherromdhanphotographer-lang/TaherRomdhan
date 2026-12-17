@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Instrument_Sans, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
+import { Instrument_Sans, Norican, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
 import { SITE } from "@/lib/content";
 import "./globals.css";
 
@@ -10,12 +10,12 @@ const display = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-// The name on the home hero, set on one line: a refined, fashion-magazine Garamond with long, graceful
-// strokes that suits the warm ivory and sand palette. Semibold and bold, so the letters stay strong
-// over the photo wall. Used by the home hero only.
-const name = Cormorant_Garamond({
+// The name on the home hero, set on one line: Norican, a smooth, fully connected calligraphic script.
+// Its strokes are heavy enough to stay readable over the photo wall (thin scripts disappear into the
+// photographs). Used by the home hero only.
+const name = Norican({
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: "400",
   variable: "--font-name",
   display: "swap",
 });

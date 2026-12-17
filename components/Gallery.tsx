@@ -79,11 +79,14 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
   // wider than the screen (a category with only two photographs still fills the strip).
   const [repeat, setRepeat] = useState(1);
   const [dragging, setDragging] = useState(false);
+  // Where the sliding thumb of the tab bar sits (measured from the chosen tab), once it is known.
+  const [thumb, setThumb] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   // The project whose dialog is open.
   const [openProject, setOpenProject] = useState<GalleryItem | null>(null);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
 
   const sectionRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number; active: boolean } | null>(null);
   const moved = useRef(false);
@@ -91,7 +94,7 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
   const glide = useRef({ raf: 0, active: false, target: 0, settleTimer: 0 });
   // Which card of one copy was last centred, so the position survives a resize.
   const rest = useRef(0);
-  // Reasons autoplay may be holding still.
+  // Reasons autoplay may be holding still. `hovering` is true only while a mouse is over a project.
   const hovering = useRef(false);
   const keyboardFocus = useRef(false);
   const touching = useRef(false);
@@ -103,6 +106,29 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
     () => (category === ALL_TAB ? everything : everything.filter((item) => item.category === category)),
     [category, everything],
   );
+
+  // How many projects each tab holds, shown on the tab ("All" holds everything).
+  const counts = useMemo(() => {
+    const byCategory = new Map<string, number>();
+    for (const item of everything) byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
+    return (name: string) => (name === ALL_TAB ? everything.length : (byCategory.get(name) ?? 0));
+  }, [everything]);
+
+  /** Puts the sliding thumb behind the chosen tab. */
+  const measureThumb = useEffectEvent(() => {
+    const bar = tabsRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!tab) {
+      setThumb(null);
+      return;
+    }
+    const next = { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
+    setThumb((current) =>
+      current && current.x === next.x && current.y === next.y && current.w === next.w && current.h === next.h
+        ? current
+        : next,
+    );
+  });
 
   /** Stops any glide in progress (the visitor took over) and gives scroll-snapping back. */
   const stopGlide = () => {
@@ -249,6 +275,19 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
     };
   }, []);
 
+  // The thumb follows the chosen tab, and the tab bar when it changes size (window resize, fonts).
+  useLayoutEffect(() => {
+    measureThumb();
+  }, [category, showTabs, tabs.length]);
+
+  useEffect(() => {
+    const bar = tabsRef.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(() => measureThumb());
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [showTabs]);
+
   // Autoplay: runs unless the visitor prefers reduced motion.
   useEffect(() => {
     if (reducedMotion) return;
@@ -367,13 +406,23 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
           data-card
           data-index={index}
           aria-hidden={original ? undefined : true}
+          // The gallery holds still while a mouse is over a project, and carries on as soon as the
+          // mouse leaves it (the title, the tabs and the gaps between projects don't count). Only a
+          // real mouse counts: a touch screen fakes mouse events on a tap and never sends the
+          // "leave", which would leave the gallery stuck.
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") hovering.current = true;
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") hovering.current = false;
+          }}
         >
           <div className={styles.photo} role="img" aria-label={item.alt}>
-            <Photo src={item.src} alt={item.alt} sizes="(max-width: 720px) 72vw, 380px" />
+            <Photo src={item.src} alt={item.alt} sizes="(max-width: 720px) 70vw, (max-width: 1024px) 36vw, 24vw" />
           </div>
           <div className={styles.shade} aria-hidden="true" />
-          <span className={`mono ${styles.chip} ${styles.category}`}>{item.category}</span>
-          <span className={`mono ${styles.chip} ${styles.number}`}>{item.number}</span>
+          <span className={`mono keep-case ${styles.chip} ${styles.category}`}>{item.category}</span>
+          <span className={`mono keep-case ${styles.chip} ${styles.number}`}>{item.number}</span>
           <div className={styles.caption}>
             <h3 className={styles.name}>{item.title}</h3>
             <span className={`mono ${styles.view}`} aria-hidden="true">
@@ -404,15 +453,6 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
       id="gallery"
       ref={sectionRef}
       className={styles.section}
-      // The gallery holds still while a mouse is over it, and carries on as soon as the mouse leaves.
-      // Only a real mouse counts: a touch screen fakes mouse events on a tap and never sends the
-      // "leave", which would leave the gallery stuck.
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") hovering.current = true;
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") hovering.current = false;
-      }}
       onFocus={(event) => {
         // Only keyboard focus holds autoplay still (a mouse click on a tab shouldn't).
         if (event.target.matches(":focus-visible")) keyboardFocus.current = true;
@@ -423,12 +463,27 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
     >
       <div className={`container ${styles.header}`}>
         <div className={styles.heading}>
-          <p className="mono eyebrow">CURATED GALLERY</p>
+          <p className="mono eyebrow kicker">CURATED GALLERY</p>
           <h2 className={styles.title}>Selected Photographs</h2>
         </div>
 
         {showTabs && (
-          <div className={styles.tabs} role="tablist" aria-label="Gallery categories">
+          <div
+            ref={tabsRef}
+            className={styles.tabs}
+            role="tablist"
+            aria-label="Gallery categories"
+            data-thumb={thumb ? "" : undefined}
+          >
+            {/* The sand pill that glides from tab to tab. Until it is measured, the chosen tab paints
+                its own background instead. */}
+            {thumb && (
+              <span
+                className={styles.thumb}
+                aria-hidden="true"
+                style={{ width: thumb.w, height: thumb.h, transform: `translate(${thumb.x}px, ${thumb.y}px)` }}
+              />
+            )}
             {tabs.map((name, index) => (
               <button
                 key={name}
@@ -438,10 +493,14 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
                 id={`gallery-tab-${index}`}
                 aria-selected={category === name}
                 aria-controls="gallery-panel"
-                className={`mono ${styles.tab} ${category === name ? styles.tabActive : ""}`}
+                aria-label={`${name}, ${counts(name)} ${counts(name) === 1 ? "project" : "projects"}`}
+                className={`mono keep-case ${styles.tab} ${category === name ? styles.tabActive : ""}`}
                 onClick={() => chooseCategory(name)}
               >
-                {name}
+                <span className={styles.tabName}>{name}</span>
+                <span className={styles.count} aria-hidden="true">
+                  {counts(name)}
+                </span>
               </button>
             ))}
           </div>

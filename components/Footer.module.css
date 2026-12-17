@@ -1,102 +1,101 @@
+/* The foot of the page: a white pill on the ivory ground, the same size, width and soft edge as the
+   header pill at the top (type included). */
 .footer {
-  background: var(--ink);
-  color: var(--cream);
-  padding: 72px 0 28px;
+  background: var(--ivory);
+  padding: 24px 0 28px;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
-  gap: 48px;
+/* Two classes, so the width wins over .container's. */
+.footer .bar {
+  width: min(var(--nav-width), 100% - var(--gutter) * 2);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 24px;
+  background: #fff;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.18),
+    0 10px 28px -14px rgba(41, 37, 34, 0.28),
+    0 2px 6px -2px rgba(41, 37, 34, 0.08);
 }
 
 .brand {
   font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 32px;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  color: var(--ink);
+  white-space: nowrap;
 }
 
-.tagline {
-  max-width: 38ch;
-  margin-top: 16px;
-  color: rgba(255, 246, 226, 0.66);
-  font-size: 0.95rem;
-}
-
-.heading {
-  margin-bottom: 18px;
-  color: var(--sand);
-}
-
-.list {
-  display: grid;
-  gap: 10px;
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 26px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .link {
-  color: rgba(255, 246, 226, 0.84);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
   text-decoration: none;
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
-  transition:
-    background-size 0.3s ease,
-    color 0.2s ease;
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
 
 .link:hover {
-  color: #fff;
-  background-size: 100% 1px;
-}
-
-.social {
-  display: flex;
-  gap: 10px;
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.socialLink {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 9999px;
-  color: var(--cream);
-  box-shadow: inset 0 0 0 1px rgba(255, 246, 226, 0.28);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.socialLink:hover {
-  background: var(--sand);
   color: var(--ink);
-  box-shadow: none;
 }
 
-.base {
-  margin-top: 56px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(255, 246, 226, 0.14);
-  color: rgba(255, 246, 226, 0.5);
+.copy {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  color: var(--brown);
+  white-space: nowrap;
 }
 
-@media (max-width: 760px) {
+/* ---- Narrower screens ---- */
+
+@media (max-width: 1100px) {
+  .bar {
+    gap: 16px;
+    padding-inline: 20px;
+  }
+
+  .links {
+    gap: 4px 18px;
+  }
+}
+
+/* The pill turns into a rounded card with everything stacked and centred. */
+@media (max-width: 900px) {
+  .bar {
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px 24px;
+    border-radius: 28px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
   .footer {
-    padding-top: 56px;
-  }
-
-  .grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 36px 24px;
-  }
-
-  .about {
-    grid-column: 1 / -1;
+    padding: 16px 0 24px;
   }
 }

@@ -113,7 +113,7 @@ export default function Reservation() {
         ))}
       </div>
 
-      <div className="container">
+      <div className={`container ${styles.frame}`}>
         <div className={styles.card}>
           {/* The living background, all behind the slogan: two soft lights, flowing lines and rising bokeh. */}
           <span className={`${styles.glow} ${styles.glowA}`} aria-hidden="true" />
@@ -145,8 +145,8 @@ export default function Reservation() {
             <span className={styles.ctaLabel}>{RESERVATION.cta}</span>
             <span className={styles.ctaIcon} aria-hidden="true">
               <svg
-                width="22"
-                height="22"
+                width="18"
+                height="18"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

@@ -1,60 +1,109 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { TESTIMONIALS } from "@/lib/content";
 import styles from "./Feedbacks.module.css";
 
-/** Client feedback as a slider of cards: scroll, swipe, or use the arrows (and the arrow keys). */
+/** How many cards on each side of the middle one are drawn; the rest wait, invisible, off to the sides. */
+const REACH = 2;
+
+/** The share of a card's width the pointer must drag before the carousel moves on. */
+const DRAG_THRESHOLD = 0.14;
+
+/** "Karim & Salma Trabelsi" -> "KS": the first letters of the first two names. */
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter((word) => /^\p{L}/u.test(word))
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}
+
+function Star() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="m12 2.6 2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.6l-6 3.3 1.4-6.7-5-4.6 6.7-.8z" />
+    </svg>
+  );
+}
+
+/**
+ * Client feedback as a loop of cards. The one in the middle is raised and a little larger, its
+ * neighbours sit either side and recede, and the carousel never runs out: after the last card comes
+ * the first again. Move it with the arrows, the arrow keys, or by dragging or swiping. Every third
+ * card is set in sand instead of white.
+ */
 export default function Feedbacks() {
-  const track = useRef<HTMLUListElement>(null);
-  const [index, setIndex] = useState(0);
+  const count = TESTIMONIALS.length;
+  const [active, setActive] = useState(0);
+  // While the pointer drags, the cards follow it (in pixels); null otherwise.
+  const [drag, setDrag] = useState<number | null>(null);
+  const gesture = useRef<{ x: number; width: number } | null>(null);
 
-  const goTo = useCallback((next: number) => {
-    const node = track.current;
-    if (!node) return;
-    const clamped = Math.max(0, Math.min(TESTIMONIALS.length - 1, next));
-    const card = node.children[clamped] as HTMLElement | undefined;
-    card?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
-  }, []);
+  const go = (steps: number) => setActive((current) => (((current + steps) % count) + count) % count);
 
-  // Follow the scroll position, so the dots and arrows match swiping.
-  useEffect(() => {
-    const node = track.current;
-    if (!node) return;
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const first = node.children[0] as HTMLElement | undefined;
-        const step = first ? first.offsetWidth + 24 : 1;
-        setIndex(Math.round(node.scrollLeft / step));
-      });
-    };
-    node.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      node.removeEventListener("scroll", onScroll);
-    };
-  }, []);
+  /** Signed distance (in cards) from the middle card, going the short way round the loop. */
+  const offsetOf = (index: number) => {
+    const raw = (((index - active) % count) + count) % count;
+    return raw > count / 2 ? raw - count : raw;
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const card = event.currentTarget.querySelector<HTMLElement>("[data-slide]");
+    gesture.current = { x: event.clientX, width: card?.offsetWidth ?? 400 };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const state = gesture.current;
+    if (!state) return;
+    const dx = event.clientX - state.x;
+    // A few pixels of wobble are not a drag, so a plain click stays a click.
+    if (drag === null && Math.abs(dx) < 6) return;
+    if (drag === null) event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag(dx);
+  };
+
+  const endDrag = () => {
+    const state = gesture.current;
+    gesture.current = null;
+    if (!state || drag === null) return;
+    const moved = drag / state.width;
+    setDrag(null);
+    if (moved <= -DRAG_THRESHOLD) go(1);
+    else if (moved >= DRAG_THRESHOLD) go(-1);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      go(1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      go(-1);
+    }
+  };
 
   return (
     <section id="feedbacks" className={styles.section} aria-labelledby="feedbacks-title">
       <div className="container">
         <header className={styles.head}>
-          <div>
-            <p className="mono eyebrow">Feedbacks</p>
+          <div className={styles.heading}>
+            <p className="mono eyebrow kicker">CLIENT FEEDBACKS</p>
             <h2 id="feedbacks-title" className={styles.title}>
-              Kind words
+              Words from <span className={styles.mark}>recent collaborators and clients.</span>
             </h2>
           </div>
           <div className={styles.arrows}>
-            <button type="button" className={styles.arrow} onClick={() => goTo(index - 1)} disabled={index <= 0} aria-label="Previous feedback">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <button type="button" className={styles.arrow} onClick={() => go(-1)} aria-label="Previous feedback">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M19 12H5m6-6-6 6 6 6" />
               </svg>
             </button>
-            <button type="button" className={styles.arrow} onClick={() => goTo(index + 1)} disabled={index >= TESTIMONIALS.length - 1} aria-label="Next feedback">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <button type="button" className={styles.arrow} onClick={() => go(1)} aria-label="Next feedback">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
             </button>
@@ -62,29 +111,64 @@ export default function Feedbacks() {
         </header>
       </div>
 
-      <ul
-        ref={track}
-        className={styles.track}
-        tabIndex={0}
+      <div
+        className={`${styles.viewport} ${drag !== null ? styles.dragging : ""}`}
+        role="group"
+        aria-roledescription="carousel"
         aria-label="Client feedback"
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight") goTo(index + 1);
-          if (event.key === "ArrowLeft") goTo(index - 1);
-        }}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDragStart={(event) => event.preventDefault()}
       >
-        {TESTIMONIALS.map((item) => (
-          <li key={item.name} className={styles.card}>
-            <svg className={styles.mark} width="34" height="26" viewBox="0 0 34 26" fill="currentColor" aria-hidden="true">
-              <path d="M0 26V15.6C0 6.6 4.6 1.2 13 0l1.3 3.6C9.8 5 7.7 8 7.5 12H14v14H0Zm20 0V15.6C20 6.6 24.6 1.2 33 0l1 3.6C29.8 5 27.7 8 27.5 12H34v14H20Z" />
-            </svg>
-            <blockquote className={styles.quote}>{item.quote}</blockquote>
-            <footer className={styles.who}>
-              <span className={styles.name}>{item.name}</span>
-              <span className={`mono ${styles.role}`}>{item.role}</span>
-            </footer>
-          </li>
-        ))}
-      </ul>
+        <div className={styles.stage} style={{ "--drag": `${drag ?? 0}px` } as CSSProperties}>
+          {TESTIMONIALS.map((item, index) => {
+            const offset = offsetOf(index);
+            const near = Math.abs(offset) <= REACH;
+            return (
+              <article
+                key={item.name}
+                data-slide
+                className={`${styles.card} ${index % 3 === 0 ? styles.featured : ""}`}
+                style={{ "--d": offset, "--a": Math.abs(offset) } as CSSProperties}
+                data-active={offset === 0 ? "" : undefined}
+                data-near={near ? "" : undefined}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${count}`}
+                aria-hidden={near ? undefined : true}
+                inert={near ? undefined : true}
+              >
+                <div className={styles.top}>
+                  <span className={styles.mark2} aria-hidden="true">
+                    “
+                  </span>
+                  <span className={styles.stars} role="img" aria-label="5 out of 5 stars">
+                    <Star />
+                    <Star />
+                    <Star />
+                    <Star />
+                    <Star />
+                  </span>
+                </div>
+                <blockquote className={styles.quote}>{item.quote}</blockquote>
+                <footer className={styles.who}>
+                  <span className={styles.avatar} aria-hidden="true">
+                    {initials(item.name)}
+                  </span>
+                  <span className={styles.person}>
+                    <span className={styles.name}>{item.name}</span>
+                    <span className={`mono keep-case ${styles.role}`}>{item.role}</span>
+                  </span>
+                </footer>
+              </article>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

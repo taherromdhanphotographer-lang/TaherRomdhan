@@ -1,20 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { describeDays, formatLongDate, localISO, pickDay, rangeDays, type Picked } from "@/lib/availability";
 import { isValidAddress, isValidPhone } from "@/lib/booking";
+import { posesOf, poseSrc, type PoseGroup } from "@/lib/poses";
 import BookingCalendar from "./BookingCalendar";
+import PoseSwiper, { type Swipe } from "./PoseSwiper";
 import styles from "./BookingDialog.module.css";
 
 /** The dialog's id, so the button that opens it can point at it (aria-controls). */
 export const BOOKING_DIALOG_ID = "booking-dialog";
 
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
+
+/** The step where the request is sent: the last one before the confirmation. */
+const LAST_INPUT_STEP: Step = 3;
 
 const STEPS: { step: Step; label: string }[] = [
   { step: 1, label: "Date" },
   { step: 2, label: "Details" },
-  { step: 3, label: "Done" },
+  { step: 3, label: "Poses" },
+  { step: 4, label: "Done" },
 ];
 
 const HEADINGS: Record<Step, { title: string; hint: string }> = {
@@ -23,8 +30,15 @@ const HEADINGS: Record<Step, { title: string; hint: string }> = {
     hint: "Click the first day, then the last day of your interval, or just one day. We will agree the exact time together.",
   },
   2: { title: "Your details", hint: "Where are you, and how can we reach you?" },
-  3: { title: "Request received", hint: "Thank you. Here is what happens next." },
+  3: {
+    title: "Choose your poses",
+    hint: "Swipe right on the poses you love, left on the ones you don't. This step is optional: we will plan the shoot together.",
+  },
+  4: { title: "Request received", hint: "Thank you. Here is what happens next." },
 };
+
+/** How many pictures the confirmation shows before it says "+ n more". */
+const DONE_THUMBS = 8;
 
 type Fields = { name: string; address: string; phone: string; notes: string };
 type Errors = Partial<Record<keyof Fields, string>>;
@@ -89,6 +103,10 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const [navigated, setNavigated] = useState(false);
   const [fields, setFields] = useState<Fields>(EMPTY_FIELDS);
   const [errors, setErrors] = useState<Errors>({});
+  // Step 3 is a deck of cards: everything swiped so far (right = like, left = skip), oldest first, and
+  // which group of poses is in the deck. The liked poses are what is sent, in the order they were liked.
+  const [swipes, setSwipes] = useState<Swipe[]>([]);
+  const [poseGroup, setPoseGroup] = useState<PoseGroup | "all">("all");
   const [sending, setSending] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -129,8 +147,12 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const goTo = (next: Step) => {
     setNavigated(true);
     setDirection(next > step ? 1 : -1);
+    setServerError(null);
     setStep(next);
   };
+
+  const poses = useMemo(() => swipes.filter((swipe) => swipe.like).map((swipe) => swipe.id), [swipes]);
+  const chosenPoses = useMemo(() => posesOf(poses), [poses]);
 
   const pick = (iso: string) => {
     const { problem, ...next } = pickDay(picked, iso, today, booked);
@@ -154,10 +176,9 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
     if (errors[key]) setErrors((current) => ({ ...current, [key]: undefined }));
   };
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  /** Step 2 only checks the details: the request is sent from the last step, once the poses are chosen. */
+  function continueToPoses(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending || days.length === 0) return;
-
     const problems = validate(fields);
     setErrors(problems);
     const firstProblem = (["name", "phone", "address"] as const).find((key) => problems[key]);
@@ -165,6 +186,11 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
       document.getElementById(`${uid}-${firstProblem}`)?.focus();
       return;
     }
+    goTo(3);
+  }
+
+  async function submit() {
+    if (sending || days.length === 0) return;
 
     setSending(true);
     setServerError(null);
@@ -177,11 +203,12 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
           phone: fields.phone.trim(),
           address: fields.address.trim(),
           preferredDates: days,
+          poses,
           notes: fields.notes.trim(),
         }),
       });
       if (response.ok) {
-        goTo(3);
+        goTo(4);
       } else if (response.status === 409) {
         // Someone took a day first (or this phone number already asked for it): nothing was saved.
         // Show the real counts again and let the visitor choose again.
@@ -293,7 +320,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
           )}
 
           {step === 2 && range && (
-            <form id={`${uid}-form`} className={styles.detailsStep} onSubmit={submit} noValidate>
+            <form id={`${uid}-form`} className={styles.detailsStep} onSubmit={continueToPoses} noValidate>
               <div className={styles.summary}>
                 <span className={styles.summaryIcon}>
                   <Icon path="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" size={22} />
@@ -393,16 +420,22 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                   onChange={(event) => update("notes", event.target.value)}
                 />
               </div>
-
-              {serverError && (
-                <p role="alert" className={styles.alert}>
-                  {serverError}
-                </p>
-              )}
             </form>
           )}
 
-          {step === 3 && range && (
+          {step === 3 && (
+            <PoseSwiper
+              swipes={swipes}
+              group={poseGroup}
+              onGroup={setPoseGroup}
+              onSwipe={(id, like) => setSwipes((current) => [...current, { id, like }])}
+              onUndo={() => setSwipes((current) => current.slice(0, -1))}
+              onForget={(id) => setSwipes((current) => current.filter((swipe) => swipe.id !== id))}
+              onReset={() => setSwipes([])}
+            />
+          )}
+
+          {step === 4 && range && (
             <div className={styles.doneStep}>
               <span className={styles.doneMark} aria-hidden="true">
                 <svg viewBox="0 0 52 52" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -432,6 +465,28 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                   <dt className="mono eyebrow">Address</dt>
                   <dd className={styles.breakable}>{fields.address.trim()}</dd>
                 </div>
+                <div className={styles.receiptWide}>
+                  <dt className="mono eyebrow">Poses</dt>
+                  <dd>
+                    {chosenPoses.length === 0 ? (
+                      "None chosen: we will plan them together"
+                    ) : (
+                      <>
+                        {chosenPoses.length === 1 ? "1 pose" : `${chosenPoses.length} poses`} chosen
+                        <ul className={styles.doneThumbs} aria-label="Your poses">
+                          {chosenPoses.slice(0, DONE_THUMBS).map((pose) => (
+                            <li key={pose.id} className={styles.doneThumb} title={pose.title}>
+                              <Image src={poseSrc(pose.id)} alt={pose.title} fill sizes="56px" className={styles.poseImage} />
+                            </li>
+                          ))}
+                          {chosenPoses.length > DONE_THUMBS && (
+                            <li className={`mono ${styles.doneMore}`}>+{chosenPoses.length - DONE_THUMBS}</li>
+                          )}
+                        </ul>
+                      </>
+                    )}
+                  </dd>
+                </div>
               </dl>
 
               <p className={styles.doneNote}>We will call you to confirm your session.</p>
@@ -440,7 +495,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <footer className={styles.foot}>
+      <footer className={styles.foot} data-step={step}>
         {step === 1 && (
           <>
             <p className={styles.footNote} aria-live="polite">
@@ -468,14 +523,42 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
               <Icon path="M19 12H5m6-6-6 6 6 6" size={18} />
               Back
             </button>
-            <button type="submit" form={`${uid}-form`} className={styles.primary} disabled={sending}>
+            <button type="submit" form={`${uid}-form`} className={styles.primary}>
+              Continue
+              <Icon path="M5 12h14m-6-6 6 6-6 6" size={18} />
+            </button>
+          </>
+        )}
+
+        {step === LAST_INPUT_STEP && (
+          <>
+            <button type="button" className={styles.secondary} onClick={() => goTo(2)} disabled={sending}>
+              <Icon path="M19 12H5m6-6-6 6 6 6" size={18} />
+              Back
+            </button>
+            {serverError ? (
+              <p role="alert" className={`${styles.footNote} ${styles.footMiddle} ${styles.footError}`}>
+                {serverError}
+              </p>
+            ) : (
+              <p className={`${styles.footNote} ${styles.footMiddle}`} aria-live="polite">
+                {poses.length === 0 ? (
+                  "No pose liked yet (optional)"
+                ) : (
+                  <>
+                    <strong>{poses.length === 1 ? "1 pose" : `${poses.length} poses`}</strong> liked
+                  </>
+                )}
+              </p>
+            )}
+            <button type="button" className={styles.primary} disabled={sending} onClick={submit}>
               {sending ? "Sending…" : "Confirm reservation"}
               {!sending && <Icon path="m5 12.5 4.5 4.5L19 7.5" size={18} />}
             </button>
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <button type="button" className={`${styles.primary} ${styles.footEnd}`} onClick={onClose}>
             Close
           </button>

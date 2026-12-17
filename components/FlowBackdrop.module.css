@@ -1,0 +1,146 @@
+/* The moving background of the light sections (see FlowBackdrop.tsx). Everything that moves is a
+   transform, so it runs on the graphics card and never makes the page re-lay out. */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* It fades out at the top and bottom, so it melts into the ivory of the section next to it. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%);
+}
+
+.mirror {
+  transform: scaleX(-1);
+}
+
+/* ---- Dots ----
+   The mask keeps the field to the middle of the section; inside it the dots slide by exactly one tile
+   (30px) diagonally, so the loop has no seam. */
+.dots {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 10%, transparent 78%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 10%, transparent 78%);
+}
+
+.dots::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background-image: radial-gradient(rgba(166, 141, 108, 0.42) 1.2px, transparent 1.8px);
+  background-size: 30px 30px;
+  animation: dots-drift 9s linear infinite;
+  will-change: transform;
+}
+
+@keyframes dots-drift {
+  to {
+    transform: translate3d(30px, 30px, 0);
+  }
+}
+
+/* ---- Lights ----
+   Two big soft lights, a warm sand one and a white one. They wander across the section and back, and
+   swell a little as they go. */
+.wash {
+  position: absolute;
+  width: 860px;
+  height: 860px;
+  border-radius: 9999px;
+  will-change: transform;
+}
+
+.washA {
+  top: -320px;
+  right: -240px;
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.55), rgba(200, 173, 138, 0));
+  animation: wash-a 17s ease-in-out infinite alternate;
+}
+
+.washB {
+  bottom: -340px;
+  left: -280px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  animation: wash-b 21s ease-in-out infinite alternate;
+}
+
+@keyframes wash-a {
+  to {
+    transform: translate3d(-42vw, 200px, 0) scale(1.2);
+  }
+}
+
+@keyframes wash-b {
+  to {
+    transform: translate3d(44vw, -180px, 0) scale(1.25);
+  }
+}
+
+/* ---- Flowing lines ----
+   Each drawing is two periods wide (see FlowLines) and slides by exactly one period, so the loop has no
+   seam; they go opposite ways at different speeds. */
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  overflow: visible;
+  will-change: transform;
+}
+
+.linesA {
+  animation: lines-left 55s linear infinite;
+}
+
+.linesB {
+  animation: lines-right 85s linear infinite;
+}
+
+@keyframes lines-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lines-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (max-width: 860px) {
+  .wash {
+    width: 520px;
+    height: 520px;
+  }
+
+  /* A narrow screen is one period wide, so the lines run at a calmer pace there. */
+  .linesA {
+    animation-duration: 40s;
+  }
+
+  .linesB {
+    animation-duration: 62s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots::before,
+  .wash,
+  .lines {
+    animation: none;
+  }
+}

@@ -44,7 +44,8 @@ const LIGHTS: Light[] = [
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
-      <Header cta={{ label: "Back to site", href: "/" }} />
+      {/* No client-area button here: this is the client area. */}
+      <Header cta={{ label: "Back to site", href: "/" }} account={null} />
       <main className={styles.page}>
         {/* The stage: two slow lights, line art and bokeh behind the card. All decorative. */}
         <span className={`${styles.glow} ${styles.glowA}`} aria-hidden="true" />

@@ -2,9 +2,13 @@
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { announceInterest } from "@/lib/collab";
-import { COLLAB_CATEGORIES, SITE, type CollabCategory, type Collaboration } from "@/lib/content";
+import { SITE, type CollabCategory, type Collaboration } from "@/lib/content";
+
+/** The filter that shows everything. It is not a category: the studio's own categories (their dashboard) come after it. */
+const ALL = "All";
 import CollabDialog from "./CollabDialog";
 import Photo from "./Photo";
+import FlowBackdrop from "./FlowBackdrop";
 import styles from "./CollabShowcase.module.css";
 
 const FIRST_NAME = SITE.name.split(" ")[0];
@@ -33,8 +37,8 @@ function Arrow() {
  * collaboration, and a large photograph beside them that follows whichever row the visitor points at
  * or tabs to. Phones have no pointer to hover with, so there the rows carry their own thumbnail.
  */
-export default function CollabShowcase({ collaborations }: { collaborations: Collaboration[] }) {
-  const [category, setCategory] = useState<CollabCategory>("All");
+export default function CollabShowcase({ collaborations, categories }: { collaborations: Collaboration[]; categories: string[] }) {
+  const [category, setCategory] = useState<CollabCategory>(ALL);
   // The row being pointed at or focused; the preview follows it (the first row until then).
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
   // The collaboration whose dialog is open.
@@ -46,15 +50,12 @@ export default function CollabShowcase({ collaborations }: { collaborations: Col
   const counts = useMemo(
     () =>
       Object.fromEntries(
-        COLLAB_CATEGORIES.map((name) => [
-          name,
-          name === "All" ? collaborations.length : collaborations.filter((item) => item.category === name).length,
-        ]),
+        [ALL, ...categories].map((name) => [name, name === ALL ? collaborations.length : collaborations.filter((item) => item.category === name).length]),
       ) as Record<CollabCategory, number>,
-    [collaborations],
+    [categories, collaborations],
   );
   const items = useMemo(
-    () => (category === "All" ? collaborations : collaborations.filter((item) => item.category === category)),
+    () => (category === ALL ? collaborations : collaborations.filter((item) => item.category === category)),
     [category, collaborations],
   );
   const active = items.find((item) => item.slug === previewSlug) ?? items[0];
@@ -66,7 +67,7 @@ export default function CollabShowcase({ collaborations }: { collaborations: Col
     next?.();
   };
 
-  /** "I'd like to make something like this": close the dialog, then take the visitor to the form. */
+  /** "I'd like to make something like this": close the dialog, then take the visitor to the call and email cards. */
   const collaborate = (item: Collaboration) => {
     afterClose.current = () => {
       announceInterest(item.slug);
@@ -79,12 +80,8 @@ export default function CollabShowcase({ collaborations }: { collaborations: Col
   if (collaborations.length === 0) {
     return (
       <section id="work" className={styles.section}>
-        <div className={`container ${styles.header}`}>
+        <div className={`container nav-width ${styles.header}`}>
           <div className={styles.heading}>
-            <p className={`mono eyebrow ${styles.eyebrow}`}>
-              <span className={styles.eyebrowDot} aria-hidden="true" />
-              SELECTED COLLABORATIONS
-            </p>
             <h2 className={styles.title}>
               New work, <em className={styles.accent}>coming soon</em>
             </h2>
@@ -96,25 +93,18 @@ export default function CollabShowcase({ collaborations }: { collaborations: Col
 
   return (
     <section id="work" className={styles.section}>
-      {/* The section's own background: a dotted grid and two soft lights drifting slowly. */}
-      <div className={styles.backdrop} aria-hidden="true">
-        <span className={`${styles.wash} ${styles.washA}`} />
-        <span className={`${styles.wash} ${styles.washB}`} />
-      </div>
+      {/* The moving background: drifting dots, wandering lights and slow flowing lines. */}
+      <FlowBackdrop />
 
-      <div className={`container ${styles.header}`}>
+      <div className={`container nav-width ${styles.header}`}>
         <div className={styles.heading}>
-          <p className={`mono eyebrow ${styles.eyebrow}`}>
-            <span className={styles.eyebrowDot} aria-hidden="true" />
-            SELECTED COLLABORATIONS
-          </p>
           <h2 className={styles.title}>
             Work we made <em className={styles.accent}>together</em>
           </h2>
         </div>
 
         <div className={styles.filters} role="group" aria-label="Filter collaborations">
-          {COLLAB_CATEGORIES.filter((name) => name === "All" || counts[name] > 0).map((name) => (
+          {[ALL, ...categories].filter((name) => name === ALL || counts[name] > 0).map((name) => (
             <button
               key={name}
               type="button"
@@ -131,10 +121,10 @@ export default function CollabShowcase({ collaborations }: { collaborations: Col
 
       <p className="sr-only" aria-live="polite">
         Showing {items.length} {items.length === 1 ? "collaboration" : "collaborations"}
-        {category === "All" ? "" : `: ${category}`}
+        {category === ALL ? "" : `: ${category}`}
       </p>
 
-      <div className={`container ${styles.layout}`}>
+      <div className={`container nav-width ${styles.layout}`}>
         {/* Keyed by the filter, so every new filter plays the rows' entrance again. */}
         <ul key={category} className={styles.list}>
           {items.map((item, index) => (

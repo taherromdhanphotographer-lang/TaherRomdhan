@@ -6,8 +6,9 @@
 
 :root {
   /* Palette */
-  --ivory: #f5efe0;
-  --ivory-soft: #fbf7ec;
+  /* The page ground: a soft, slightly cool ivory (sampled from the reference recording). */
+  --ivory: #f2eee3;
+  --ivory-soft: #f9f6ee;
   --sand: #c8ad8a;
   --sand-deep: #a68d6c;
   --cream: #fff6e2;
@@ -17,10 +18,13 @@
   --placeholder: rgba(26, 22, 19, 0.4);
   --shadow-hairline: 0 0 0 1px rgba(26, 22, 19, 0.08);
 
-  /* Layout */
-  --header-height: 76px;
+  /* Layout. The header is a small floating pill: 16px from the top and 48px tall, so --header-height
+     is the space it takes up (sections pad their tops by that much). */
+  --header-height: 64px;
   --gutter: clamp(20px, 4vw, 56px);
-  --max-width: 1280px;
+  --max-width: 1500px;
+  /* The width of the navbar pill. Things that should line up with the navbar's edges use it too. */
+  --nav-width: 1120px;
 
   /* Client area ("streaming" look) */
   --nf-red: #e50914;
@@ -123,6 +127,12 @@ button {
   margin-inline: auto;
 }
 
+/* A container as wide as the navbar, so its content lines up with the pill above it (the Collaborations
+   page is built on this). Two classes, so it wins over .container. */
+.container.nav-width {
+  width: min(var(--nav-width), 100% - var(--gutter) * 2);
+}
+
 /* Labels, buttons, prices: set in the mono face, small and spaced. */
 .mono {
   font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -135,6 +145,21 @@ button {
 .eyebrow {
   color: var(--sand-deep);
   letter-spacing: 0.14em;
+}
+
+/* The label above a section title on the home page (About, Gallery, Feedbacks): used together with
+   .mono and .eyebrow, a touch larger and in deep brown so it reads clearly on the ivory ground. */
+.kicker {
+  color: var(--brown);
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+}
+
+/* A mono label that keeps its own capitals (buttons, chips and tabs on the home page), instead of
+   the all-caps of .mono. It only switches the capitals off: each component sets its own size and
+   spacing. */
+.mono.keep-case {
+  text-transform: none;
 }
 
 .sr-only {

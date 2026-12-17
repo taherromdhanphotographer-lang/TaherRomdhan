@@ -1,10 +1,40 @@
+/* The ground under the hero's rounded foot, then an ink pill as wide as the navbar with the word
+   sliding through it. */
+.wrap {
+  background: var(--ivory);
+  padding: 20px 0 8px;
+}
+
 .band {
+  position: relative;
   overflow: hidden;
-  padding: 22px 0;
+  padding: 13px 0;
   background: var(--ink);
   color: var(--cream);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  border-radius: 9999px;
+  box-shadow: 0 14px 24px -18px rgba(41, 37, 34, 0.55);
+}
+
+/* The words fade into the ink at both ends (the pill itself stays whole). */
+.band::before,
+.band::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 72px;
+  pointer-events: none;
+}
+
+.band::before {
+  left: 0;
+  background: linear-gradient(to right, var(--ink), transparent);
+}
+
+.band::after {
+  right: 0;
+  background: linear-gradient(to left, var(--ink), transparent);
 }
 
 .track {
@@ -23,14 +53,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.95rem;
+  font-size: 0.8rem;
 }
 
 .item {
   display: flex;
   align-items: center;
-  gap: 28px;
-  padding-right: 28px;
+  gap: 24px;
+  padding-right: 24px;
   white-space: nowrap;
 }
 

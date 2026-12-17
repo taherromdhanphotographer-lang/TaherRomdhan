@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { COLLAB_PAGE, type Collaboration } from "@/lib/content";
 import Bokeh, { type Light } from "./Bokeh";
-import CollabHeroStack from "./CollabHeroStack";
+import CollabHeroDeck from "./CollabHeroDeck";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
 import styles from "./CollabHero.module.css";
 
@@ -41,21 +41,7 @@ const LIGHTS: Light[] = [
   { x: 97, size: 42, blur: 4, alpha: 0.36, dur: 27, delay: -20, drift: -40 },
 ];
 
-/** Facts for the stats row, worked out from the collaborations themselves so they never go stale. */
-function statsOf(collaborations: Collaboration[]) {
-  const partners = new Set(collaborations.map((item) => item.partner)).size;
-  const since = Math.min(...collaborations.map((item) => Number(item.year)));
-  return [
-    { value: String(collaborations.length).padStart(2, "0"), label: "Collaborations" },
-    { value: String(partners).padStart(2, "0"), label: "Partners" },
-    // With none yet there is no first year to show.
-    { value: Number.isFinite(since) ? String(since) : "—", label: "Since" },
-  ];
-}
-
 export default function CollabHero({ collaborations }: { collaborations: Collaboration[] }) {
-  const stats = statsOf(collaborations);
-
   return (
     <section id="top" className={styles.hero}>
       {/* Two soft lights that drift slowly behind everything. */}
@@ -67,15 +53,10 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
       <span className={styles.beam} aria-hidden="true" />
       <FlowLines lines={LINES_A} className={`${styles.lines} ${styles.linesA}`} />
       <FlowLines lines={LINES_B} className={`${styles.lines} ${styles.linesB}`} />
-      <Bokeh lights={LIGHTS} rise={820} phoneCount={7} />
+      <Bokeh lights={LIGHTS} rise="100svh" phoneCount={7} />
 
-      <div className={`container ${styles.grid}`}>
+      <div className={styles.grid}>
         <div className={styles.copy}>
-          <p className={`mono eyebrow ${styles.tag}`}>
-            <span className={styles.tagDot} aria-hidden="true" />
-            {COLLAB_PAGE.tag}
-          </p>
-
           {/* One word per line, like the name on the home page. The visible words are hidden from
               screen readers, which get a plain sentence from the sr-only text. */}
           <h1 className={styles.title}>
@@ -108,18 +89,9 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
               Browse the work
             </Link>
           </div>
-
-          <dl className={styles.stats}>
-            {stats.map((stat) => (
-              <div key={stat.label} className={styles.stat}>
-                <dt className={`mono ${styles.statLabel}`}>{stat.label}</dt>
-                <dd className={styles.statValue}>{stat.value}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
 
-        <CollabHeroStack items={collaborations.slice(0, 3)} />
+        <CollabHeroDeck items={collaborations} />
       </div>
 
       {/* A quiet cue to keep scrolling: a thin track with a light running down it. */}

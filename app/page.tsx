@@ -14,8 +14,9 @@ export default async function Home() {
 
   return (
     <>
-      {/* The template highlights "Gallery" on the home page. */}
-      <Header current="/#gallery" />
+      {/* Sticky: the bar stays at the top of the screen for the whole page. The template highlights
+          "Gallery" on the home page. */}
+      <Header current="/#gallery" sticky />
       <main>
         <Hero />
         <Ticker />

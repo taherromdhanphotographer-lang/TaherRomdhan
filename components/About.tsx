@@ -1,9 +1,29 @@
 import { ABOUT, SITE } from "@/lib/content";
+import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
 import Photo from "./Photo";
 import PortraitStage from "./PortraitStage";
 import styles from "./About.module.css";
 
-/** A small floating lens: a second object in the scene that sits in front of the card. */
+/** The same thread of line art that weaves behind the hero's photographs, here faint and slow. */
+const LINES: FlowLine[] = [
+  { y: 200, amp: 70, flip: 1, width: 1.2, opacity: 0.6, color: SAND },
+  { y: 470, amp: 100, flip: -1, width: 1, opacity: 0.55, color: DEEP },
+  { y: 700, amp: 60, flip: 1, width: 1.6, opacity: 0.5, color: CREAM },
+  { y: 880, amp: 80, flip: -1, width: 1.2, opacity: 0.45, color: SAND },
+];
+
+/** A map pin, for the address badge. */
+function PinIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  );
+}
+
+/** A small floating lens: a second object in the scene that sits in front of the card. It is the
+ *  drawing only; the button around it is in PortraitStage.tsx. */
 function Lens({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 80 80" aria-hidden="true">
@@ -21,7 +41,7 @@ function Lens({ className }: { className?: string }) {
       </defs>
       <circle cx="40" cy="40" r="39" fill="#121216" />
       <circle cx="40" cy="40" r="35" fill="none" stroke="url(#ln-ring)" strokeWidth="4" />
-      <circle cx="40" cy="40" r="29" fill="none" stroke="#5a5d68" strokeWidth="4" strokeDasharray="1.6 2.6" />
+      <circle className={styles.lensTicks} cx="40" cy="40" r="29" fill="none" stroke="#5a5d68" strokeWidth="4" strokeDasharray="1.6 2.6" />
       <circle cx="40" cy="40" r="24" fill="#050508" />
       <circle cx="40" cy="40" r="19" fill="url(#ln-glass)" />
       <ellipse cx="33" cy="32" rx="7" ry="3.6" fill="#fff" opacity="0.75" transform="rotate(-35 33 32)" />
@@ -33,16 +53,16 @@ function Lens({ className }: { className?: string }) {
 export default function About() {
   return (
     <section id="about" className={styles.section}>
+      <FlowLines lines={LINES} className={styles.lines} />
+
       <div className={`container ${styles.grid}`}>
         <div className={styles.heading}>
-          <p className="mono eyebrow">ABOUT THE PHOTOGRAPHER</p>
-          <h2 className={styles.title}>
-            <span className={styles.mark}>{SITE.name}</span>
-          </h2>
+          <p className="mono eyebrow kicker">ABOUT THE PHOTOGRAPHER</p>
+          <h2 className={styles.title}>{SITE.name}</h2>
         </div>
 
         <div className={styles.portrait}>
-          <PortraitStage>
+          <PortraitStage lens={<Lens className={styles.lensSvg} />}>
             <div className={styles.panel} aria-hidden="true">
               <span className={styles.glow} />
             </div>
@@ -61,12 +81,11 @@ export default function About() {
               <span className={styles.glare} aria-hidden="true" />
             </div>
 
-            <span className={`mono ${styles.chip} ${styles.chipPlace}`}>
-              <span className={styles.chipDot} aria-hidden="true" />
+            <span className={`mono keep-case ${styles.chip} ${styles.chipPlace}`}>
+              <PinIcon className={styles.chipPin} />
               {ABOUT.badges.place}
             </span>
-            <span className={`mono ${styles.chip} ${styles.chipLight}`}>{ABOUT.badges.light}</span>
-            <Lens className={styles.lens} />
+            <span className={`mono keep-case ${styles.chip} ${styles.chipLight}`}>{ABOUT.badges.light}</span>
           </PortraitStage>
         </div>
 
@@ -75,19 +94,16 @@ export default function About() {
 
           <ul className={styles.disciplines} aria-label="Disciplines">
             {ABOUT.disciplines.map((item) => (
-              <li key={item} className="mono">
+              <li key={item} className="mono keep-case">
                 {item}
               </li>
             ))}
           </ul>
 
-          <dl className={styles.stats}>
-            {ABOUT.stats.map((stat) => (
-              <div key={stat.label} className={styles.stat}>
-                <dt className="mono eyebrow">{stat.label}</dt>
-                <dd className={styles.statValue}>{stat.value}</dd>
-              </div>
-            ))}
+          {/* The one figure, on a sand card. Term (label) first for screen readers; shown value first. */}
+          <dl className={styles.metric}>
+            <dt className="mono">{ABOUT.stat.label}</dt>
+            <dd>{ABOUT.stat.value}</dd>
           </dl>
         </div>
       </div>

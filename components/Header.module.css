@@ -1,52 +1,84 @@
-/* The floating bar: transparent over the hero, a frosted ivory strip once the page scrolls. It is
-   --header-height tall, and the sections below pad their tops by that much (see globals.css). */
+/* The bar: one small white pill hanging 16px from the top of the page. By default it sits at the very
+   top of the page and scrolls away with it. On the home page it is "sticky" (the data-sticky
+   attribute): it stays at the top of the screen for the whole page. It floats over the photographs
+   and the sections, so the wrapper lets clicks through and only the pill itself takes them.
+   --header-height (see globals.css) is the space it takes up; the sections below pad their tops by
+   that much. */
 
 .header {
-  position: fixed;
-  inset: 0 0 auto 0;
+  --header-top: 16px;
+  position: absolute;
+  inset: var(--header-top) 0 auto 0;
   z-index: 100;
-  height: var(--header-height);
-  display: flex;
-  align-items: center;
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease,
-    backdrop-filter 0.3s ease;
+  pointer-events: none;
 }
 
-.header[data-scrolled] {
-  background: rgba(245, 239, 224, 0.82);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 1px 0 var(--line);
+/* Sticky variant: held to the screen, --header-top from the top (the inset above), whatever the scroll. */
+.header[data-sticky] {
+  position: fixed;
 }
 
+/* Brand on the left, links in the middle, button on the right, spread evenly. */
 .bar {
+  position: relative;
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 10px 8px 24px;
+  background: #fff;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.18),
+    0 8px 22px -12px rgba(41, 37, 34, 0.3),
+    0 2px 5px -2px rgba(41, 37, 34, 0.1);
+  transition: box-shadow 0.3s ease;
+}
+
+/* Narrower than the page content, and centred. (Two classes, so it wins over .container's width.) */
+.header .bar {
+  width: min(var(--nav-width), 100% - var(--gutter) * 2);
+}
+
+.header[data-scrolled] .bar {
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.22),
+    0 16px 36px -14px rgba(41, 37, 34, 0.42),
+    0 3px 8px -2px rgba(41, 37, 34, 0.14);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 32px;
+  letter-spacing: -0.005em;
   text-decoration: none;
   color: var(--ink);
   white-space: nowrap;
 }
 
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--sand);
+}
+
 .nav {
   display: flex;
   align-items: center;
-  margin-left: auto;
 }
 
 .links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 26px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -54,30 +86,36 @@
 
 .link {
   display: inline-block;
-  padding: 10px 14px;
-  border-radius: 9999px;
-  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--brown);
   text-decoration: none;
-  opacity: 0.72;
-  transition:
-    opacity 0.2s ease,
-    background-color 0.2s ease;
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
 
+/* The page you are on, and the link under the pointer, turn to ink. */
 .link:hover,
 .link[aria-current="page"] {
-  opacity: 1;
-  background: rgba(200, 173, 138, 0.28);
+  color: var(--ink);
 }
 
+/* The sand button. Mixed-case mono (.mono.keep-case in globals.css), with a small arrow. */
 .cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 20px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
   border-radius: 9999px;
-  background: var(--ink);
-  color: var(--cream);
+  background: var(--sand);
+  color: #2b1d0a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.04em;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -86,20 +124,54 @@
 }
 
 .cta:hover {
-  background: var(--brown);
+  background: #d3bb9a;
   transform: translateY(-1px);
 }
 
-.ctaInMenu {
+.cta svg {
+  flex: none;
+  transition: transform 0.25s ease;
+}
+
+.cta:hover svg {
+  transform: translate(1px, -1px);
+}
+
+/* The pair of buttons: the outlined client area, then the sand one. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actionsInMenu {
   display: none;
+}
+
+/* The client area: the same pill, but outlined instead of filled, so the sand button stays the main
+   one. It turns to ink on hover. (After .cta:hover, so it wins.) */
+.account {
+  background: transparent;
+  color: var(--brown);
+  box-shadow: inset 0 0 0 1px rgba(91, 74, 58, 0.3);
+}
+
+.account:hover {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.account:hover svg {
+  transform: none;
 }
 
 .toggle {
   display: none;
   position: relative;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
+  width: 40px;
+  height: 32px;
+  margin-right: -2px;
   border: 0;
   border-radius: 9999px;
   background: transparent;
@@ -108,7 +180,7 @@
 .toggleBars,
 .toggleBars::before {
   position: absolute;
-  left: 13px;
+  left: 11px;
   width: 18px;
   height: 2px;
   border-radius: 2px;
@@ -119,7 +191,7 @@
 }
 
 .toggleBars {
-  top: 20px;
+  top: 15px;
 }
 
 .toggleBars::before {
@@ -137,32 +209,52 @@
   transform: rotate(90deg);
 }
 
-/* ---- Phones and small tablets: the links fold into a sheet under the bar ---- */
-@media (max-width: 860px) {
+/* ---- Narrower screens: the pill tightens, and the links and buttons fold into a card under it ---- */
+@media (max-width: 1100px) {
+  .links {
+    gap: 18px;
+  }
+
+  .bar {
+    padding-left: 20px;
+  }
+}
+
+/* Folds at 980px, not sooner: the two buttons need the room. */
+@media (max-width: 980px) {
+  .header {
+    --header-top: 10px;
+  }
+
+  .bar {
+    padding: 8px 10px 8px 20px;
+  }
+
   .toggle {
     display: block;
   }
 
-  .ctaInBar {
+  .actionsInBar {
     display: none;
   }
 
-  .ctaInMenu {
-    display: inline-flex;
-    margin-top: 12px;
+  .actionsInMenu {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 14px;
   }
 
   .nav {
     position: absolute;
-    inset: var(--header-height) 0 auto 0;
-    margin: 0;
+    inset: calc(100% + 10px) 0 auto 0;
     flex-direction: column;
     align-items: stretch;
-    padding: 12px var(--gutter) 24px;
-    background: rgba(245, 239, 224, 0.97);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 18px 30px -18px rgba(26, 22, 19, 0.35);
+    padding: 8px 24px 22px;
+    background: #fff;
+    border-radius: 28px;
+    box-shadow:
+      0 0 0 1px rgba(200, 173, 138, 0.18),
+      0 24px 40px -20px rgba(41, 37, 34, 0.4);
     visibility: hidden;
     opacity: 0;
     transform: translateY(-8px);
@@ -187,15 +279,26 @@
 
   .link {
     display: block;
-    padding: 16px 4px;
-    border-radius: 0;
+    padding: 14px 2px;
+    font-size: 16px;
     border-bottom: 1px solid var(--line);
-    opacity: 1;
   }
+}
 
-  .link:hover,
-  .link[aria-current="page"] {
-    background: transparent;
-    color: var(--sand-deep);
+@media (max-width: 480px) {
+  .brand {
+    font-size: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .cta,
+  .cta svg,
+  .link,
+  .toggleBars,
+  .toggleBars::before,
+  .nav {
+    transition: none;
   }
 }

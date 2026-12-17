@@ -20,26 +20,23 @@ type Props = {
 
 type View = "browse" | "title" | "photos";
 
+/** One screen of the client area: which page it is and, on a video's page, which video (its place in the list of videos). */
+type Screen = { view: View; titleAt: number };
+
 /** What is known about a video once its first bytes have loaded: its shape (so its frame is right before it is opened) and its length. */
 type VideoFacts = { portrait: boolean; seconds: number; /** width ÷ height */ ratio: number };
-
-/** A video, with its place in the list of the client's videos (which is what the player and the title page are given). */
-type Entry = { item: MediaItem; index: number };
-
-/** A row of videos under a heading. */
-type Section = { id: string; title: string; entries: Entry[] };
 
 /** 83 → "1:23". */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /**
  * The client area, laid out the way a streaming service lays out its titles, in the site's own look.
- * The pages show the videos only; the photographs pass by slowly in the background (PhotoDrift) and
- * have a page of their own, behind a "Watch photos" button.
- *  - "browse"  "What are we watching?", a square tile for each video, and a row for each shoot
- *  - "title"   the page of one video: its picture in a frame, its note, a Play button, and rows of other videos
+ * Three pages, each reached from the one before and left through the bar at the top (or the browser's own Back):
+ *  - "browse"  the first page: a tile for every video the client has; "See photos" and "Sign out" sit at its top right
+ *  - "title"   one video: its picture, its name, and the Play and Download buttons
  *  - "photos"  all the photographs, to open full size and to download
- * Play opens the full-screen player (ClientPlayer).
+ * Play opens the full-screen player (ClientPlayer). The photographs also pass by slowly in the
+ * background of the first two pages (PhotoDrift).
  */
 export default function ClientStage({ brand, firstName, items }: Props) {
   const videos = items.filter((item) => item.kind === "video");
@@ -52,7 +49,6 @@ export default function ClientStage({ brand, firstName, items }: Props) {
   const [facts, setFacts] = useState<Record<string, VideoFacts>>({});
 
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const heroVideo = useRef<HTMLVideoElement>(null);
   const moved = useRef(false);
 
   // A new screen starts at the top, and its heading takes the focus so a screen reader announces it.
@@ -66,20 +62,29 @@ export default function ClientStage({ brand, firstName, items }: Props) {
     headingRef.current?.focus({ preventScroll: true });
   }, [view, titleAt]);
 
-  // The picture behind a title waits while the player is open, and carries on when it closes.
-  useEffect(() => {
-    const player = heroVideo.current;
-    if (!player) return;
-    if (playing !== null) player.pause();
-    else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) void player.play().catch(() => undefined);
-  }, [playing]);
-
-  const watch = (index: number) => {
-    setTitleAt(index);
-    setView("title");
+  // Each screen is a step in the browser's history, so the browser's Back button (and a phone's back
+  // gesture) returns to the screen before instead of leaving the client area.
+  const go = (next: Screen) => {
+    if (next.view === view && (next.view !== "title" || next.titleAt === titleAt)) return;
+    setView(next.view);
+    setTitleAt(next.titleAt);
+    window.history.pushState({ clientScreen: next }, "");
   };
 
-  // Both a tile and a title page report what they learn about their video.
+  useEffect(() => {
+    const onBack = (event: PopStateEvent) => {
+      const screen = (event.state as { clientScreen?: Screen } | null)?.clientScreen;
+      setView(screen?.view ?? "browse");
+      setTitleAt(screen?.titleAt ?? 0);
+      // Whatever was open on top of the old screen closes with it.
+      setPlaying(null);
+      setPhotoAt(null);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+
+  // Both a tile and a video's page report what they learn about their video.
   const noteFacts = (src: string, clip: HTMLVideoElement) => {
     if (!clip.videoWidth || !clip.videoHeight) return;
     const known: VideoFacts = { portrait: clip.videoHeight > clip.videoWidth, seconds: clip.duration, ratio: clip.videoWidth / clip.videoHeight };
@@ -87,22 +92,8 @@ export default function ClientStage({ brand, firstName, items }: Props) {
   };
 
   const video = videos[titleAt];
-
-  // The rows of videos. On a video's page: the rest of its shoot, then the other videos, newest first.
-  // On the first page: a row for each shoot, when there is more than one.
-  const entries: Entry[] = videos.map((item, index) => ({ item, index }));
-  const newestFirst = (list: Entry[]) => [...list].sort((a, b) => b.item.shotOn.localeCompare(a.item.shotOn) || a.index - b.index);
-  const titleSections: Section[] = video
-    ? [
-        { id: "from-shoot", title: "From this shoot", entries: entries.filter((entry) => entry.index !== titleAt && entry.item.project === video.project) },
-        { id: "more-videos", title: "More videos", entries: newestFirst(entries.filter((entry) => entry.item.project !== video.project)) },
-      ].filter((section) => section.entries.length > 0)
-    : [];
-  const shoots = [...new Set(videos.map((item) => item.project))];
-  const browseSections: Section[] =
-    shoots.length > 1 ? shoots.map((project, n) => ({ id: `shoot-${n}`, title: project, entries: entries.filter((entry) => entry.item.project === project) })) : [];
-
   const shown: View = view === "title" && !video ? "browse" : view;
+  const home = () => go({ view: "browse", titleAt });
 
   // A video's tile plays a few seconds while the mouse is over it. (Touch has no hover: a tap opens it.)
   const preview = (event: PointerEvent<HTMLElement>, on: boolean) => {
@@ -117,9 +108,9 @@ export default function ClientStage({ brand, firstName, items }: Props) {
     }
   };
 
-  const videoTile = (item: MediaItem, index: number, size: "profile" | "row", current?: boolean): ReactNode => (
+  const videoTile = (item: MediaItem, index: number): ReactNode => (
     <li key={item.src} className={styles.profile} style={{ "--i": index } as CSSProperties} onPointerEnter={(event) => preview(event, true)} onPointerLeave={(event) => preview(event, false)}>
-      <button type="button" className={styles.profileButton} data-size={size} aria-current={current ? "true" : undefined} onClick={() => watch(index)}>
+      <button type="button" className={styles.profileButton} onClick={() => go({ view: "title", titleAt: index })}>
         <span className={styles.avatar}>
           {/* The first picture is the tile; "#t" asks for it without loading the whole file. */}
           <video
@@ -142,15 +133,15 @@ export default function ClientStage({ brand, firstName, items }: Props) {
 
   const topBar = (active: "home" | "photos") => (
     <header className={styles.bar}>
-      <button type="button" className={styles.logo} onClick={() => setView("browse")} aria-label={`${brand}, home`}>
+      <button type="button" className={styles.logo} onClick={home} aria-label={`${brand}, home`}>
         {brand}
       </button>
       <nav className={styles.nav} aria-label="Your area">
-        <button type="button" className={styles.navLink} aria-current={active === "home" ? "page" : undefined} onClick={() => setView("browse")}>
+        <button type="button" className={styles.navLink} aria-current={active === "home" ? "page" : undefined} onClick={home}>
           Home
         </button>
         {photos.length > 0 && (
-          <button type="button" className={styles.navLink} aria-current={active === "photos" ? "page" : undefined} onClick={() => setView("photos")}>
+          <button type="button" className={styles.navLink} aria-current={active === "photos" ? "page" : undefined} onClick={() => go({ view: "photos", titleAt })}>
             Photos
           </button>
         )}
@@ -165,14 +156,26 @@ export default function ClientStage({ brand, firstName, items }: Props) {
 
   return (
     <div className={styles.stage}>
-      {/* The photographs pass by behind the videos' pages; on their own page they are in front. */}
+      {/* The photographs pass by behind the first two pages; on their own page they are in front. */}
       {shown !== "photos" && <PhotoDrift photos={photos.map((photo) => photo.src)} paused={playing !== null || photoAt !== null} />}
 
-      {/* ------------------------------------------------ Who's watching? */}
+      {/* ------------------------------------------- First page: every video */}
       {shown === "browse" && (
         <section className={styles.browse} aria-labelledby="stage-heading">
+          {/* Top right: the two things to do besides watching. */}
           <div className={styles.browseBar}>
-            <span className={styles.logo}>{brand}</span>
+            {photos.length > 0 && (
+              <button type="button" className={styles.play} onClick={() => go({ view: "photos", titleAt })}>
+                <Icon path="M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6Zm0 11 5-5 4 4 3-3 4 4M9 9.5h.01" size={18} />
+                See photos
+                <span className={styles.playCount}>{photos.length}</span>
+              </button>
+            )}
+            <form action={signOutAction}>
+              <button type="submit" className={styles.manage}>
+                Sign out
+              </button>
+            </form>
           </div>
 
           <div className={styles.browseBody}>
@@ -197,46 +200,22 @@ export default function ClientStage({ brand, firstName, items }: Props) {
                 {photos.length > 0 ? "Your videos will appear here as soon as they are ready. Your photos are already waiting." : "Your photos and videos will appear here as soon as they are ready."}
               </p>
             ) : (
-              <ul className={styles.profiles}>{videos.map((item, index) => videoTile(item, index, "profile"))}</ul>
+              <ul className={styles.profiles}>{videos.map((item, index) => videoTile(item, index))}</ul>
             )}
-
-            <div className={styles.browseActions}>
-              {photos.length > 0 && (
-                <button type="button" className={styles.play} onClick={() => setView("photos")}>
-                  <Icon path="M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6Zm0 11 5-5 4 4 3-3 4 4M9 9.5h.01" size={18} />
-                  Watch photos
-                  <span className={styles.playCount}>{photos.length}</span>
-                </button>
-              )}
-              <form action={signOutAction}>
-                <button type="submit" className={styles.manage}>
-                  Sign out
-                </button>
-              </form>
-            </div>
           </div>
-
-          {browseSections.map((section) => (
-            <VideoRow key={section.id} section={section} renderTile={(item, index) => videoTile(item, index, "row")} />
-          ))}
         </section>
       )}
 
-      {/* ---------------------------------------------- A video's page */}
+      {/* ---------------------------------------------- One video's page */}
       {shown === "title" && video && (
         <TitlePage
           key={video.src}
           video={video}
-          sections={titleSections}
           facts={facts[video.src] ?? null}
-          heroRef={heroVideo}
           headingRef={headingRef}
           topBar={topBar("home")}
-          hasPhotos={photos.length > 0}
-          renderTile={(item, index) => videoTile(item, index, "row")}
           onFacts={noteFacts}
           onPlay={() => setPlaying(titleAt)}
-          onPhotos={() => setView("photos")}
         />
       )}
 
@@ -273,24 +252,21 @@ export default function ClientStage({ brand, firstName, items }: Props) {
   );
 }
 
-/* ------------------------------------------------------------ A title page */
+/* ------------------------------------------------------------ A video's page */
 
 type TitlePageProps = {
   video: MediaItem;
-  sections: Section[];
   facts: VideoFacts | null;
-  heroRef: React.RefObject<HTMLVideoElement | null>;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   topBar: ReactNode;
-  hasPhotos: boolean;
-  renderTile: (item: MediaItem, index: number) => ReactNode;
   onFacts: (src: string, clip: HTMLVideoElement) => void;
   onPlay: () => void;
-  onPhotos: () => void;
 };
 
-function TitlePage({ video, sections, facts, heroRef, headingRef, topBar, hasPhotos, renderTile, onFacts, onPlay, onPhotos }: TitlePageProps) {
-  const synopsis = video.note.trim() || `Your video from “${video.project}”.`;
+/** One video: its name, and what to do with it: play it, or download it. Nothing else on the page. */
+function TitlePage({ video, facts, headingRef, topBar, onFacts, onPlay }: TitlePageProps) {
+  // The photographer's note about the session, when there is one.
+  const note = video.note.trim();
 
   return (
     <section className={styles.title} data-portrait={facts?.portrait ? "" : undefined} style={facts ? ({ "--ratio": facts.ratio } as CSSProperties) : undefined} aria-labelledby="stage-heading">
@@ -310,7 +286,7 @@ function TitlePage({ video, sections, facts, heroRef, headingRef, topBar, hasPho
             <span>{video.project}</span>
             {facts && Number.isFinite(facts.seconds) && <span>{clock(facts.seconds)}</span>}
           </p>
-          <p className={styles.synopsis}>{synopsis}</p>
+          {note && <p className={styles.synopsis}>{note}</p>}
           <div className={styles.actions}>
             <button type="button" className={styles.play} onClick={onPlay}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -325,58 +301,25 @@ function TitlePage({ video, sections, facts, heroRef, headingRef, topBar, hasPho
           </div>
         </div>
 
-        {/* The video itself plays, quietly, in its frame. */}
-        <div className={styles.heroMedia}>
+        {/* The video's first picture in its frame; pressing it plays the video (the file is only fetched, in full, when played). */}
+        <button type="button" className={styles.heroMedia} onClick={onPlay} aria-label={`Play ${video.label}`}>
           <video
-            ref={heroRef}
             className={styles.heroVideo}
-            src={video.src}
-            autoPlay
+            src={`${video.src}#t=0.1`}
             muted
-            loop
             playsInline
+            preload="metadata"
             aria-hidden="true"
             tabIndex={-1}
-            onLoadedMetadata={(event) => {
-              const clip = event.currentTarget;
-              onFacts(video.src, clip);
-              if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) clip.pause();
-            }}
+            onLoadedMetadata={(event) => onFacts(video.src, event.currentTarget)}
           />
-        </div>
-      </div>
-
-      <nav className={styles.tabs} aria-label="Sections">
-        <button type="button" className={styles.tab} aria-current="true">
-          Overview
+          <span className={styles.heroPlay} aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" focusable="false">
+              <path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12-7.4a1 1 0 0 0 0-1.72l-12-7.4A1 1 0 0 0 7 4.6Z" />
+            </svg>
+          </span>
         </button>
-        {sections.map((section) => (
-          <button key={section.id} type="button" className={styles.tab} onClick={() => document.getElementById(section.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-            {section.title}
-          </button>
-        ))}
-        {hasPhotos && (
-          <button type="button" className={styles.tab} onClick={onPhotos}>
-            Watch photos
-          </button>
-        )}
-      </nav>
-
-      {sections.map((section) => (
-        <VideoRow key={section.id} section={section} renderTile={renderTile} />
-      ))}
-    </section>
-  );
-}
-
-/** A heading and a row of video tiles. */
-function VideoRow({ section, renderTile }: { section: Section; renderTile: (item: MediaItem, index: number) => ReactNode }) {
-  return (
-    <section id={section.id} className={styles.rowSection} aria-labelledby={`${section.id}-heading`}>
-      <h2 id={`${section.id}-heading`} className={styles.rowTitle}>
-        {section.title}
-      </h2>
-      <ul className={styles.row}>{section.entries.map(({ item, index }) => renderTile(item, index))}</ul>
+      </div>
     </section>
   );
 }

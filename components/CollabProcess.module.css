@@ -1,7 +1,11 @@
-/* "How it works" on the Collaborations page: a heading, then three numbered steps side by side. */
+/* "How it works" on the Collaborations page: a short heading, then two big ways to reach me, on the
+   same moving background as the gallery above it (FlowBackdrop). */
 
 .section {
-  padding: 24px 0 72px;
+  position: relative;
+  /* Keeps the moving background behind the content. */
+  isolation: isolate;
+  padding: 56px 0 72px;
   background: var(--ivory);
 }
 
@@ -9,124 +13,187 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 36px;
+  margin-bottom: 26px;
 }
 
 .title {
-  max-width: 18ch;
+  max-width: none;
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
-  font-size: clamp(30px, 4.4vw, 44px);
-  line-height: 1.12;
+  font-size: 36px;
+  line-height: 1.1;
   letter-spacing: -0.04em;
   color: var(--ink);
 }
 
-.steps {
+/* "That's it." is set in the same serif italic as the gallery's title, with the same sliding gradient
+   (first and last stops match, so the loop has no seam). */
+.accent {
+  font-family: var(--font-hero), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-right: 0.06em;
+  background-image: linear-gradient(
+    100deg,
+    var(--sand-deep) 0%,
+    #d9bf96 25%,
+    var(--sand-deep) 50%,
+    #d9bf96 75%,
+    var(--sand-deep) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: accent-flow 7s linear infinite;
+}
+
+@keyframes accent-flow {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.ways {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The list item fills its grid cell, so the three cards are the same height. */
+/* The list item fills its grid cell, so the two cards are the same height. */
 .slot {
   display: flex;
   min-width: 0;
 }
 
-.step {
+.way {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  padding: 30px 28px 34px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 26px 26px 26px 28px;
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 26px;
   background: #fff;
+  color: var(--ink);
+  text-decoration: none;
   box-shadow: 0 18px 40px -34px rgba(26, 22, 19, 0.45);
   transition:
+    transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
     border-color 0.3s ease,
-    box-shadow 0.4s ease,
-    transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1);
+    box-shadow 0.4s ease;
 }
 
-/* A soft sand light in the corner, brighter when the card is hovered or has focus inside it. */
-.step::before {
+/* A soft sand light in the corner, brighter when the card is hovered or has focus. */
+.way::before {
   content: "";
   position: absolute;
-  top: -120px;
-  right: -120px;
+  top: -140px;
+  right: -140px;
   z-index: -1;
-  width: 280px;
-  height: 280px;
+  width: 320px;
+  height: 320px;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.32), rgba(200, 173, 138, 0));
+  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.34), rgba(200, 173, 138, 0));
   opacity: 0.6;
   pointer-events: none;
   transition: opacity 0.4s ease;
 }
 
-.step:hover,
-.step:focus-within {
+.way:hover,
+.way:focus-visible {
   border-color: var(--sand-deep);
-  box-shadow: 0 26px 46px -30px rgba(26, 22, 19, 0.55);
+  box-shadow: 0 28px 48px -30px rgba(26, 22, 19, 0.55);
 }
 
-.step:hover::before,
-.step:focus-within::before {
+.way:hover::before,
+.way:focus-visible::before {
   opacity: 1;
 }
 
-/* "01" and a hairline that runs out to the edge of the card. */
-.number {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.way:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 9999px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
   color: var(--sand-deep);
-  font-size: 13px;
-  line-height: 18px;
-  letter-spacing: 0.14em;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease;
 }
 
-.number::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
-.name {
-  margin-top: 6px;
-  font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 32px;
-  letter-spacing: -0.03em;
+.way:hover .icon,
+.way:focus-visible .icon {
+  background: var(--sand);
+  border-color: var(--sand);
   color: var(--ink);
 }
 
 .text {
-  max-width: 40ch;
-  font-size: 16px;
-  line-height: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  text-transform: uppercase;
   color: var(--brown);
 }
 
+.value {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.go {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--cream);
+  transition: transform 0.4s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.way:hover .go,
+.way:focus-visible .go {
+  transform: translateX(4px);
+}
+
 @media (hover: hover) {
-  .step:hover {
+  .way:hover {
     transform: translateY(-4px);
   }
 }
 
 /* ---- Scroll reveal ----
    Like the rest of the page, only in browsers with scroll-driven animations: the heading and each card
-   rise and fade in as they enter the screen, the cards one after another. */
+   rise and fade in as they enter the screen, one after the other. */
 @supports (animation-timeline: view()) {
   .heading,
   .slot {
@@ -137,10 +204,6 @@
 
   .slot:nth-child(2) {
     animation-range: entry 6% entry 56%;
-  }
-
-  .slot:nth-child(3) {
-    animation-range: entry 12% entry 62%;
   }
 }
 
@@ -156,45 +219,59 @@
   }
 }
 
-@media (max-width: 960px) {
-  .steps {
+@media (max-width: 860px) {
+  .ways {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .title {
-    max-width: none;
   }
 }
 
 @media (max-width: 480px) {
   .section {
-    padding-bottom: 56px;
+    padding: 44px 0 52px;
   }
 
-  .step {
-    padding: 24px 22px 28px;
-    border-radius: 24px;
+  .title {
+    font-size: 28px;
   }
 
-  .name {
-    font-size: 23px;
-    line-height: 29px;
+  .way {
+    gap: 14px;
+    padding: 20px 18px 20px 20px;
+    border-radius: 22px;
+  }
+
+  .icon {
+    width: 50px;
+    height: 50px;
+  }
+
+  /* The whole card is the link and the icon already says what it does, so the arrow makes room for the
+     number or address instead. */
+  .go {
+    display: none;
+  }
+
+  .value {
+    font-size: 21px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .heading,
-  .slot {
+  .slot,
+  .accent {
     animation: none;
   }
 
-  .step,
-  .step::before {
+  .way,
+  .way::before,
+  .icon,
+  .go {
     transition: none;
   }
 
-  .step:hover {
+  .way:hover,
+  .way:hover .go {
     transform: none;
   }
 }

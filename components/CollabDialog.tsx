@@ -62,11 +62,16 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
     else if (!collab && dialog.open) dialog.close();
   }, [collab]);
 
-  const count = shown?.images.length ?? 0;
+  // The photographs, then the films: one run of slides, numbered together.
+  const photoCount = shown?.images.length ?? 0;
+  const films = shown?.videos ?? [];
+  const count = photoCount + films.length;
+  const showingFilm = active >= photoCount;
   const go = (delta: number) => setActive((index) => (index + delta + count) % count);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (count < 2) return;
+    // On a film's own controls the arrow keys skip through the film.
+    if (count < 2 || (event.target as HTMLElement).tagName === "VIDEO") return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
       go(1);
@@ -82,7 +87,8 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
   };
 
   const onTouchStart = (event: TouchEvent) => {
-    swipeStart.current = event.touches[0].clientX;
+    // A finger on a film is for its controls (skipping through it), not for turning the page.
+    swipeStart.current = (event.target as HTMLElement).closest("video") ? null : event.touches[0].clientX;
   };
 
   const onTouchEnd = (event: TouchEvent) => {
@@ -122,6 +128,22 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                 </div>
               ))}
 
+              {/* The films. Only the one on show is on the page, and only while the dialog is open, so a film
+                  never plays on behind another slide or after the dialog is closed. */}
+              {films.map((film, index) => {
+                const slide = photoCount + index;
+                return (
+                  <div
+                    key={film.src}
+                    className={`${styles.slide} ${styles.filmSlide}`}
+                    data-active={slide === active ? "" : undefined}
+                    aria-hidden={slide === active ? undefined : true}
+                  >
+                    {slide === active && collab && <video className={styles.film} src={film.src} aria-label={film.title} controls playsInline preload="metadata" />}
+                  </div>
+                );
+              })}
+
               {count > 1 && (
                 <>
                   <button
@@ -143,8 +165,8 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                 </>
               )}
 
-              <p className={`mono ${styles.counter}`} aria-live="polite">
-                <span className="sr-only">Photograph </span>
+              <p className={`mono ${styles.counter}`} data-film={showingFilm ? "" : undefined} aria-live="polite">
+                <span className="sr-only">{showingFilm ? "Film " : "Photograph "}</span>
                 {pad(active + 1)} / {pad(count)}
               </p>
             </div>
@@ -187,6 +209,23 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                     </button>
                   </li>
                 ))}
+                {films.map((film, index) => {
+                  const slide = photoCount + index;
+                  return (
+                    <li key={film.src}>
+                      <button
+                        type="button"
+                        className={`${styles.thumb} ${styles.filmThumb}`}
+                        data-active={slide === active ? "" : undefined}
+                        aria-label={`Show film ${index + 1} of ${films.length}`}
+                        aria-current={slide === active ? "true" : undefined}
+                        onClick={() => setActive(slide)}
+                      >
+                        <Icon path="M8 5.5v13l11-6.5z" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 

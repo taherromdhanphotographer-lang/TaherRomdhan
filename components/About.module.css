@@ -2,14 +2,46 @@
    bold title, white pill and card surfaces with a hairline border, 28px corners, sand accents. The
    portrait is a small 3D scene (see PortraitStage.tsx) instead of a flat photograph. */
 .section {
+  position: relative;
+  isolation: isolate;
   background: var(--ivory);
-  padding: 64px 0;
+  padding: 40px 0;
   /* The floating badges stick out of the scene a little; never let them add a horizontal scrollbar. */
   overflow-x: clip;
 }
 
+/* The thread of line art from the hero, faint, drifting slowly behind everything (see FlowLines).
+   The drawing is two periods wide and slides by exactly one, so it loops with no seam. */
+.lines {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  opacity: 0.7;
+  pointer-events: none;
+  will-change: transform;
+  animation: lines-drift 120s linear infinite;
+}
+
+@keyframes lines-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
 /* Desktop: the scene sits on the left across both rows; the heading and the details stack on the
    right, centred against it. Below 900px it is one column: heading, scene, text. */
+/* A narrower block than the page's full content width (two classes, so it wins over .container). */
+.section .grid {
+  width: min(1180px, 100% - var(--gutter) * 2);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -18,8 +50,8 @@
     "portrait portrait portrait portrait portrait . details details details details details details";
   grid-template-rows: auto auto;
   align-content: center;
-  column-gap: 32px;
-  row-gap: 32px;
+  column-gap: 28px;
+  row-gap: 28px;
 }
 
 .heading {
@@ -29,37 +61,54 @@
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 3px;
 }
 
-/* The name is the headline of the column: as big as the column allows. It is about 7.5 letter-heights
-   wide, so 11.5cqw keeps it on one line with a little air (and if it ever has to wrap, it balances). */
+/* The name, huge, in the same script as the hero (Norican, --font-name). On the light ground it is
+   filled with ink that slowly runs through brown to sand and back, the way the hero's name runs
+   through white and sand: one gradient, sliding exactly one tile so the loop has no jump. The size
+   follows the column's width (cqw), so the whole name fits on one line at every screen size. */
 .title {
-  font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 52px;
-  font-size: clamp(36px, 11.5cqw, 72px);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-  text-wrap: balance;
+  font-family: var(--font-name), "Brush Script MT", cursive;
+  font-weight: 400;
+  font-size: 64px;
+  font-size: clamp(52px, 15.5cqw, 104px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  /* The gradient only paints inside the box, and the swashes lean out of it: a little room, taken back. */
+  padding: 0.06em 0.12em;
+  margin: -0.06em -0.12em;
+  background-image: linear-gradient(100deg, #1a1613 0%, #4a3a2c 30%, #a68d6c 50%, #4a3a2c 70%, #1a1613 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: name-flow 10s linear infinite;
 }
 
-/* One phrase in the title is underlined with a sand marker stroke, which draws in as it scrolls into
-   view (where scroll-driven animations exist; elsewhere it is simply there). */
-.mark {
-  padding-inline: 2px;
-  margin-inline: -2px;
-  background-image: linear-gradient(
-    transparent 66%,
-    rgba(200, 173, 138, 0.55) 66%,
-    rgba(200, 173, 138, 0.55) 90%,
-    transparent 90%
-  );
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+@keyframes name-flow {
+  from {
+    background-position: 0% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* A fine sand rule under the name, fading out to the right, like the line of a signature. */
+.heading::after {
+  content: "";
+  display: block;
+  width: 140px;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--sand-deep), var(--sand) 55%, transparent);
+  transform-origin: left center;
 }
 
 /* ---- The 3D scene ---- */
@@ -229,7 +278,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 7px 18px;
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0.04em;
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid var(--line);
   border-radius: 9999px;
@@ -254,44 +306,19 @@
   animation-delay: -2.6s;
 }
 
-/* The same live dot as the tag in the hero. */
-.chipDot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--sand);
-}
-
-.chipDot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--sand);
-  animation: dot-ping 2.2s ease-out infinite;
-}
-
-@keyframes dot-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-
-  80%,
-  100% {
-    transform: scale(3.4);
-    opacity: 0;
-  }
+/* The pin of the address badge. */
+.chipPin {
+  flex: none;
+  color: var(--sand-deep);
 }
 
 .lens {
   position: absolute;
   z-index: 3;
-  top: -20px;
-  left: -16px;
-  width: 76px;
-  height: 76px;
+  top: -16px;
+  left: -12px;
+  width: 60px;
+  height: 60px;
   border-radius: 9999px;
   box-shadow: 0 20px 26px -10px rgba(0, 0, 0, 0.5);
   transform: translateZ(112px);
@@ -310,6 +337,208 @@
   }
 }
 
+/* ---- The shutter ----
+   The lens is a button (see PortraitStage.tsx). Pressing it sets data-shot on the stage, and these
+   rules play: the corners of a viewfinder close in on the photograph, a soft flash washes over it,
+   the photograph settles from slightly zoomed, and the lens ring turns. */
+
+.lensSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lensButton {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 0.18s ease,
+    filter 0.25s ease;
+}
+
+.lensButton:hover {
+  filter: brightness(1.14);
+}
+
+.lensButton:active {
+  scale: 0.9;
+}
+
+.lensButton:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 4px;
+}
+
+/* The little label beside the lens: shows on hover and focus, and says "Captured" after a shot. */
+.lensTip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  translate: -6px -50%;
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  white-space: nowrap;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  box-shadow: 0 10px 18px -12px rgba(41, 37, 34, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.lens:hover .lensTip,
+.lens:focus-within .lensTip,
+.lensTip[data-on] {
+  opacity: 1;
+  translate: 0 -50%;
+}
+
+/* The ring of tick marks on the lens turns a little with each shot. */
+.lensTicks {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The flash lies over the photograph's arch window, above it in depth but under the badges. */
+.flash {
+  position: absolute;
+  z-index: 2;
+  inset: 9% 15% 7%;
+  border-radius: 50% 50% 22px 22px / 33.33% 33.33% 22px 22px;
+  background: radial-gradient(circle at 50% 38%, #fff 0%, rgba(255, 250, 238, 0.92) 55%, rgba(255, 244, 220, 0.78) 100%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(52px);
+}
+
+/* The four corners of a viewfinder, just outside the window. */
+.finder {
+  position: absolute;
+  z-index: 2;
+  inset: 6.5% 11.5% 4.5%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(60px);
+}
+
+.finder i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid rgba(58, 44, 32, 0.9);
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.6));
+}
+
+.finder i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-top-width: 2.5px;
+  border-left-width: 2.5px;
+  border-top-left-radius: 8px;
+}
+
+.finder i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-top-width: 2.5px;
+  border-right-width: 2.5px;
+  border-top-right-radius: 8px;
+}
+
+.finder i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2.5px;
+  border-left-width: 2.5px;
+  border-bottom-left-radius: 8px;
+}
+
+.finder i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-right-width: 2.5px;
+  border-bottom-width: 2.5px;
+  border-bottom-right-radius: 8px;
+}
+
+.stage[data-shot] .flash {
+  animation: flash 0.85s ease-out;
+}
+
+.stage[data-shot] .finder {
+  animation: finder 1.1s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.stage[data-shot] .shot {
+  animation: settle 0.9s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.stage[data-shot] .lensTicks {
+  animation: ticks 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.8;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes finder {
+  0% {
+    opacity: 0;
+    scale: 1.12;
+  }
+
+  20%,
+  68% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+@keyframes settle {
+  from {
+    scale: 1.07;
+  }
+
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes ticks {
+  to {
+    transform: rotate(180deg);
+  }
+}
+
 /* ---- Text ---- */
 
 .details {
@@ -317,24 +546,41 @@
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
   min-width: 0;
 }
 
-/* One sentence, so it is set as a lead line: larger than body copy, kept to a comfortable measure. */
+/* The welcome sentence, in the editorial italic serif of the testimonials, with a sand rule beside
+   it like the bar of a quotation. */
 .body {
-  max-width: 38ch;
-  font-size: 24px;
-  line-height: 36px;
-  letter-spacing: -0.01em;
-  color: var(--brown);
+  position: relative;
+  padding-left: 22px;
+  font-family: var(--font-hero), Georgia, "Times New Roman", serif;
+  font-style: italic;
+  /* 22px at a 1900px-wide screen, easing down on smaller ones. */
+  font-size: clamp(18px, 1.16vw, 23px);
+  line-height: 1.6;
+  color: #4d3e34;
+  /* Keeps a lone word from being left on the last line. */
+  text-wrap: pretty;
+}
+
+.body::before {
+  content: "";
+  position: absolute;
+  top: 0.3em;
+  bottom: 0.3em;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--sand), var(--sand-deep));
 }
 
 /* Disciplines are pills, the same surface as the Gallery tabs and the hero tag. */
 .disciplines {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -344,10 +590,11 @@
 .disciplines li {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 18px;
-  font-size: 13px;
-  line-height: 18px;
+  gap: 8px;
+  padding: 7px 18px;
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0.04em;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 9999px;
@@ -360,8 +607,8 @@
 
 .disciplines li::before {
   content: "";
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
   background: var(--sand);
   transition: background-color 0.3s ease;
@@ -377,87 +624,81 @@
   background: var(--sand-deep);
 }
 
-/* ---- Figures: two small cards side by side, the same surface as the testimonials ---- */
+/* ---- The figure: one sand card, the same surface as the featured testimonial and the portrait's
+   panel, with a pale arch standing in the corner (like the arches in the portrait). The value is
+   shown first, the label beside it; the markup keeps the label first for screen readers. ---- */
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 4px 0 0;
-}
-
-/* Markup order is term (label) then definition (value); the value is shown on top. */
-.stat {
+.metric {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: row-reverse;
   justify-content: flex-end;
-  gap: 10px;
-  min-width: 0;
-  padding: 26px 28px 24px;
-  background: #fff;
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: 20px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 16px 104px 16px 28px;
   border-radius: 24px;
-  box-shadow: var(--shadow-hairline);
+  background:
+    radial-gradient(circle at 12% 6%, rgba(255, 251, 240, 0.9), rgba(255, 251, 240, 0) 44%),
+    linear-gradient(160deg, #eadfc6 0%, #d6c4a4 48%, #c8b18f 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.4) inset,
+    0 22px 36px -26px rgba(41, 37, 34, 0.55);
   transition:
     transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
-    box-shadow 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
-    border-color 0.3s ease;
+    box-shadow 0.5s cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
-/* A warm light in the corner of each card, which grows on hover. */
-.stat::before {
+.metric::after {
   content: "";
   position: absolute;
   z-index: -1;
-  top: -60px;
-  right: -60px;
-  width: 140px;
-  height: 140px;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side, rgba(200, 173, 138, 0.32), rgba(200, 173, 138, 0));
+  right: -34px;
+  bottom: -2px;
+  width: 124px;
+  height: 104px;
+  border: 12px solid rgba(255, 248, 232, 0.38);
+  border-bottom: 0;
+  border-radius: 62px 62px 0 0;
   transition: transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
+  pointer-events: none;
 }
 
-.stat:hover {
+.metric:hover {
   transform: translateY(-4px);
-  border-color: var(--sand-deep);
-  box-shadow: 0 20px 28px -20px rgba(41, 37, 34, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.4) inset,
+    0 30px 40px -24px rgba(41, 37, 34, 0.6);
 }
 
-.stat:hover::before {
-  transform: scale(1.5);
+.metric:hover::after {
+  transform: translateY(-6px);
 }
 
-.stat dt,
-.stat dd {
+.metric dt,
+.metric dd {
   margin: 0;
 }
 
-.stat dt {
+.metric dt {
+  /* The size beats the global .mono one (two selectors against one). */
+  max-width: 9em;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 20px;
+  letter-spacing: 0.1em;
+  color: #4a3d27;
 }
 
-/* A short sand rule under the figure, between it and its label. */
-.stat dd::after {
-  content: "";
-  display: block;
-  width: 32px;
-  height: 2px;
-  margin-top: 14px;
-  border-radius: 9999px;
-  background: var(--sand);
-}
-
-.statValue {
+.metric dd {
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
-  font-size: 52px;
+  font-size: 60px;
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
   white-space: nowrap;
   color: var(--ink);
 }
@@ -465,13 +706,13 @@
 /* ---- Scroll reveal ---- */
 
 /* Like the Gallery cards, only in browsers with scroll-driven animations. Each piece rises and fades
-   in as it enters the screen, the figures one after another. */
+   in as it enters the screen, and the rule under the name draws itself. */
 @supports (animation-timeline: view()) {
   .heading,
   .portrait,
   .body,
   .disciplines,
-  .stat {
+  .metric {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 50%;
@@ -485,18 +726,139 @@
     animation-range: entry 6% entry 56%;
   }
 
-  .stat {
+  .metric {
     animation-range: entry 10% entry 62%;
   }
 
-  .stat:nth-child(2) {
-    animation-range: entry 16% entry 68%;
-  }
-
-  .mark {
+  .heading::after {
     animation: draw linear both;
     animation-timeline: view();
-    animation-range: entry 25% entry 80%;
+    animation-range: entry 30% entry 90%;
+  }
+
+  /* The name is written on from left to right (the gradient keeps flowing, which is why the two
+     animations are listed side by side: one on the clock, one on the scroll). */
+  .title {
+    animation-name: name-flow, name-write;
+    animation-duration: 10s, auto;
+    animation-timing-function: linear, linear;
+    animation-iteration-count: infinite, 1;
+    animation-fill-mode: none, both;
+    animation-timeline: auto, view();
+    animation-range: normal, entry 8% entry 62%;
+  }
+
+  /* The portrait builds itself: the sand panel comes up first, then the two gold arches and the
+     photograph nest into it one after another (each keeps its slow float, listed first). */
+  .panel {
+    animation: panel-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+
+  .ringA {
+    animation: drift 9s ease-in-out infinite, arch-in linear both;
+    animation-timeline: auto, view();
+    animation-range: normal, entry 6% entry 66%;
+  }
+
+  .ringB {
+    animation: drift 7.5s ease-in-out infinite, arch-in linear both;
+    animation-delay: -3s, 0s;
+    animation-timeline: auto, view();
+    animation-range: normal, entry 12% entry 72%;
+  }
+
+  .window {
+    animation: drift 8s ease-in-out infinite, arch-in linear both;
+    animation-delay: -1.5s, 0s;
+    animation-timeline: auto, view();
+    animation-range: normal, entry 18% entry 78%;
+  }
+
+  /* The pills come in one after another, and the arch on the sand card rises into its corner. */
+  .disciplines li {
+    animation: chip-in linear both;
+    animation-timeline: view();
+    animation-range: entry 8% entry 48%;
+  }
+
+  .disciplines li:nth-child(2) {
+    animation-range: entry 12% entry 52%;
+  }
+
+  .disciplines li:nth-child(3) {
+    animation-range: entry 16% entry 56%;
+  }
+
+  .disciplines li:nth-child(4) {
+    animation-range: entry 20% entry 60%;
+  }
+
+  .metric::after {
+    animation: arch-up linear both;
+    animation-timeline: view();
+    animation-range: entry 24% entry 84%;
+  }
+}
+
+@keyframes name-write {
+  from {
+    clip-path: inset(-20% 100% -20% -20%);
+  }
+
+  to {
+    clip-path: inset(-20% -20% -20% -20%);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    rotate: -2deg;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+@keyframes arch-in {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.94;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes arch-up {
+  from {
+    translate: 0 26px;
+  }
+
+  to {
+    translate: 0 0;
   }
 }
 
@@ -514,18 +876,18 @@
 
 @keyframes draw {
   from {
-    background-size: 0% 100%;
+    transform: scaleX(0);
   }
 
   to {
-    background-size: 100% 100%;
+    transform: scaleX(1);
   }
 }
 
 /* ---- Smaller screens ---- */
 
 /* Narrower laptops and tablets in landscape: still two columns, with the text column starting one
-   column earlier and a calmer title so everything keeps its room. */
+   column earlier so everything keeps its room. */
 @media (max-width: 1100px) and (min-width: 901px) {
   .grid {
     grid-template-areas:
@@ -539,17 +901,8 @@
     right: -6px;
   }
 
-  .body {
-    font-size: 21px;
-    line-height: 31px;
-  }
-
-  .stat {
-    padding: 22px 22px 20px;
-  }
-
-  .statValue {
-    font-size: 46px;
+  .metric dd {
+    font-size: 52px;
   }
 }
 
@@ -570,35 +923,30 @@
 
   .portrait {
     width: 100%;
-    max-width: 480px;
+    max-width: 380px;
   }
 
   /* The heading sits right above the scene in one column, so the lens moves inside the card's corner
      instead of hanging over the title. */
   .lens {
-    top: 16px;
-    left: 16px;
-    width: 64px;
-    height: 64px;
+    top: 14px;
+    left: 14px;
+    width: 52px;
+    height: 52px;
   }
 
   .body {
-    max-width: 62ch;
+    max-width: 52ch;
   }
 }
 
 @media (max-width: 720px) {
   .section {
-    padding: 40px 0;
+    padding: 32px 0;
   }
 
   .grid {
-    row-gap: 24px;
-  }
-
-  .body {
-    font-size: 19px;
-    line-height: 30px;
+    row-gap: 22px;
   }
 
   /* The badges tuck in so they never reach past the page edge. */
@@ -610,58 +958,19 @@
     left: -8px;
   }
 
-  .stat {
-    padding: 20px 18px 18px;
-    border-radius: 20px;
+  .chip,
+  .disciplines li {
+    font-size: 13px;
+    padding: 6px 14px;
   }
 
-  .statValue {
-    font-size: 40px;
-  }
-}
-
-/* Too narrow for two cards side by side: one bar per line, the figure on the left, a fine rule, and
-   the label on the right. */
-@media (max-width: 560px) {
-  .stats {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .stat {
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: space-between;
+  .metric {
     gap: 16px;
-    padding: 16px 20px;
+    padding: 14px 92px 14px 22px;
   }
 
-  .stat dt {
-    flex: none;
-  }
-
-  .stat dd {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .stat dd::after {
-    flex: 1;
-    width: auto;
-    height: 1px;
-    margin-top: 0;
-    border-radius: 0;
-    background: linear-gradient(90deg, var(--sand), var(--line));
-  }
-}
-
-/* The smallest phones: a slightly smaller figure so the figure and its label always fit on one line. */
-@media (max-width: 380px) {
-  .statValue {
-    font-size: 30px;
+  .metric dd {
+    font-size: 48px;
   }
 }
 
@@ -677,9 +986,29 @@
   .ring,
   .window,
   .chip,
-  .chipDot::after,
-  .lens {
+  .lens,
+  .lines,
+  .title,
+  .panel,
+  .disciplines li,
+  .metric::after {
     animation: none;
+  }
+
+  /* A shot shows only the viewfinder corners, fading in place: no flash, no zoom, no turning. */
+  .stage[data-shot] .flash,
+  .stage[data-shot] .shot,
+  .stage[data-shot] .lensTicks {
+    animation: none;
+  }
+
+  .stage[data-shot] .finder {
+    animation: finder-still 1.1s ease;
+  }
+
+  .lensButton,
+  .lensTip {
+    transition: none;
   }
 
   .glare {
@@ -687,26 +1016,35 @@
   }
 
   .heading,
+  .heading::after,
   .portrait,
   .body,
   .disciplines,
-  .stat,
-  .mark {
+  .metric {
     animation: none;
   }
 
   .disciplines li,
-  .stat,
-  .stat::before {
+  .metric,
+  .metric::after {
     transition: none;
   }
 
   .disciplines li:hover,
-  .stat:hover {
+  .metric:hover,
+  .metric:hover::after {
     transform: none;
   }
+}
 
-  .stat:hover::before {
-    transform: none;
+@keyframes finder-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  20%,
+  68% {
+    opacity: 1;
   }
 }

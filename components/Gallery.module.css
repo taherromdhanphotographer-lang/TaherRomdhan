@@ -3,15 +3,21 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   background: var(--ivory);
-  padding: 64px 0 24px;
+  padding: 48px 0 16px;
+}
+
+/* The title starts where the navbar starts, and the tabs end where it ends (two classes, so the width
+   wins over .container's). */
+.section .header {
+  width: min(var(--nav-width), 100% - var(--gutter) * 2);
 }
 
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px 24px;
 }
@@ -22,12 +28,20 @@
   gap: 4px;
 }
 
+/* On wide screens the title sits a little to the left of the navbar's edge (there is room for it
+   there); on narrower ones it stays inside the page margin. */
+@media (min-width: 1400px) {
+  .heading {
+    margin-left: -60px;
+  }
+}
+
 .title {
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
-  font-size: 44px;
-  line-height: 50px;
-  letter-spacing: -1px;
+  font-size: 34px;
+  line-height: 42px;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
@@ -39,38 +53,101 @@
   color: var(--brown);
 }
 
-/* ---- Category pills ---- */
+/* ---- Category tabs: a segmented bar ----
+   One white bar with a hairline of sand. The chosen tab is marked by a sand pill that glides from
+   tab to tab (the .thumb, positioned from Gallery.tsx), and every tab shows how many projects it
+   holds. Until the thumb is measured, the chosen tab paints its own background. */
 
 .tabs {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-wrap: wrap;
   flex-shrink: 0;
   max-width: 100%;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 4px;
-  background: #fff;
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #ffffff 0%, #fbf8f1 100%);
+  border: 1px solid rgba(200, 173, 138, 0.38);
   border-radius: 9999px;
+  box-shadow:
+    0 12px 24px -18px rgba(41, 37, 34, 0.5),
+    inset 0 1px 0 #fff;
+}
+
+.thumb {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  border-radius: 9999px;
+  background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  box-shadow:
+    0 8px 16px -10px rgba(120, 90, 50, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    width 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    height 0.5s cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
 .tab {
-  padding: 4px 16px;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 14px;
+  font-size: 12.5px;
+  line-height: 20px;
+  letter-spacing: 0.04em;
   border: 0;
   border-radius: 9999px;
   background: transparent;
   color: var(--brown);
   text-align: center;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  cursor: pointer;
+  transition: color 0.25s ease;
 }
 
 .tab:hover {
   color: var(--ink);
 }
 
+.tab:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
 .tabActive {
-  background: var(--sand);
   color: var(--ink);
+}
+
+.tabs:not([data-thumb]) .tabActive {
+  background: var(--sand);
+}
+
+/* The number of projects, in a small pill that turns light on the chosen tab. */
+.count {
+  min-width: 18px;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-align: center;
+  color: #7a6650;
+  background: rgba(200, 173, 138, 0.2);
+  border-radius: 9999px;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.tabActive .count {
+  color: #3b2f22;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 /* ---- Carousel strip ---- */
@@ -80,7 +157,7 @@
 .track {
   display: flex;
   gap: 16px;
-  padding: 16px 0 32px;
+  padding: 12px 0 24px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -113,9 +190,9 @@
    too and nothing is cropped. */
 .card {
   position: relative;
-  flex: 0 0 clamp(250px, 27vw, 380px);
+  flex: 0 0 clamp(240px, 23.5vw, 480px);
   aspect-ratio: 3 / 4;
-  border-radius: 28px;
+  border-radius: 24px;
   overflow: hidden;
   isolation: isolate;
   background: var(--sand);
@@ -167,21 +244,24 @@
 
 .chip {
   position: absolute;
-  top: 16px;
+  top: 14px;
   z-index: 2;
   padding: 4px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
   border-radius: 9999px;
   white-space: nowrap;
 }
 
 .category {
-  left: 16px;
+  left: 14px;
   background: rgba(243, 237, 228, 0.92);
   color: var(--ink);
 }
 
 .number {
-  right: 16px;
+  right: 14px;
   background: rgba(26, 22, 19, 0.5);
   color: #fff;
 }
@@ -194,8 +274,8 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 20px 22px 24px;
+  gap: 8px;
+  padding: 16px 18px 20px;
   color: #fff;
   transition: transform 0.7s cubic-bezier(0.22, 0.7, 0.2, 1);
 }
@@ -207,9 +287,9 @@
 .name {
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
-  font-size: 22px;
-  line-height: 26px;
-  letter-spacing: -0.4px;
+  font-size: 19px;
+  line-height: 23px;
+  letter-spacing: -0.3px;
 }
 
 /* "View project": a sand label that starts with a short rule, which stretches on hover. */
@@ -218,12 +298,14 @@
   align-items: center;
   gap: 10px;
   color: var(--sand);
+  font-size: 13px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .view::before {
   content: "";
-  width: 28px;
+  width: 24px;
   height: 2px;
   border-radius: 9999px;
   background: currentColor;
@@ -231,7 +313,7 @@
 }
 
 .card:hover .view::before {
-  width: 56px;
+  width: 48px;
 }
 
 /* An invisible button over the whole card: it opens the project dialog. */
@@ -279,14 +361,14 @@
 
 @media (max-width: 1024px) {
   .card {
-    flex-basis: clamp(250px, 38vw, 380px);
+    flex-basis: clamp(240px, 36vw, 360px);
   }
 }
 
 @media (max-width: 720px) {
   .section {
-    gap: 16px;
-    padding: 40px 0 24px;
+    gap: 12px;
+    padding: 32px 0 16px;
   }
 
   .header {
@@ -295,39 +377,55 @@
   }
 
   .title {
-    font-size: 34px;
-    line-height: 40px;
+    font-size: 28px;
+    line-height: 34px;
   }
 
-  /* Four pills share one row across the full width instead of wrapping. */
+  /* The tabs share one row across the full width instead of wrapping. */
   .tabs {
     flex-wrap: nowrap;
     justify-content: space-between;
-    gap: 2px;
+    gap: 0;
   }
 
   .tab {
-    padding: 4px 10px;
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 6px 4px 10px;
+    font-size: 12px;
+  }
+
+  .count {
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 9px;
+    line-height: 14px;
   }
 
   .card {
-    flex-basis: 72vw;
-    border-radius: 24px;
+    flex-basis: 70vw;
+    border-radius: 22px;
   }
 
   .name {
-    font-size: 20px;
-    line-height: 24px;
+    font-size: 18px;
+    line-height: 22px;
   }
 }
 
-@media (max-width: 400px) {
+/* Too narrow for the counts as well: the tabs keep just their names. */
+@media (max-width: 460px) {
+  .count {
+    display: none;
+  }
+
   .tab {
-    padding: 4px 6px;
+    padding: 4px 7px;
   }
 }
 
-/* Too narrow for one row of four pills: wrap rather than push the page wider. */
+/* Too narrow for one row of four tabs: wrap rather than push the page wider. */
 @media (max-width: 340px) {
   .tabs {
     flex-wrap: wrap;
@@ -343,7 +441,10 @@
 
   .photo img,
   .caption,
-  .view::before {
+  .view::before,
+  .thumb,
+  .tab,
+  .count {
     transition: none;
   }
 
@@ -356,6 +457,6 @@
   }
 
   .card:hover .view::before {
-    width: 28px;
+    width: 24px;
   }
 }

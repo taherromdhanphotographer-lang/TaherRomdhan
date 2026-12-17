@@ -23,7 +23,8 @@ export type Light = {
  * through whatever positioned box they are placed in and fading in and out. Render it as a child of
  * that box (which should clip: overflow hidden). Purely decorative. Each light's place, size,
  * softness, brightness, pace and drift come from its entry in `lights`. On narrow screens only the
- * first `phoneCount` are drawn. `rise` is how far up each one travels, in px (about the box's height).
+ * first `phoneCount` are drawn. `rise` is how far up each one travels: a number of px, or any CSS length
+ * (about the box's height; a full-height hero uses "100svh").
  */
 export default function Bokeh({
   lights,
@@ -31,7 +32,7 @@ export default function Bokeh({
   phoneCount = 8,
 }: {
   lights: Light[];
-  rise?: number;
+  rise?: number | string;
   phoneCount?: number;
 }) {
   return (
@@ -51,7 +52,7 @@ export default function Bokeh({
               "--dur": `${light.dur}s`,
               "--delay": `${light.delay}s`,
               "--drift": `${light.drift}px`,
-              "--rise": `${rise}px`,
+              "--rise": typeof rise === "number" ? `${rise}px` : rise,
             } as CSSProperties
           }
         />

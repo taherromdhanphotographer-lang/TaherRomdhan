@@ -689,7 +689,17 @@
   color: #8e2f20;
 }
 
-/* ---- Step 3: done ---- */
+/* ---- The poses on the confirmation (step 4): the pictures are drawn on white, so they are
+   multiplied into their frame and the white drops out. ---- */
+
+.poseImage {
+  box-sizing: border-box;
+  padding: 4px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+/* ---- Step 4: done ---- */
 
 .doneStep {
   display: flex;
@@ -779,6 +789,42 @@
   overflow-wrap: anywhere;
 }
 
+/* The poses take the whole row of the receipt, with a small picture of each. */
+.receiptWide {
+  grid-column: 1 / -1;
+}
+
+.doneThumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doneThumb {
+  position: relative;
+  width: 46px;
+  height: 61px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.doneMore {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 61px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--sand);
+  font-size: 12px;
+  color: var(--ink);
+}
+
 .doneNote {
   color: var(--brown);
 }
@@ -808,6 +854,16 @@
 
 .footEnd {
   margin-left: auto;
+}
+
+/* In the poses step the note (how many are chosen, or what went wrong) sits between the buttons. */
+.footMiddle {
+  flex: 1;
+  text-align: center;
+}
+
+.footError {
+  color: #8e2f20;
 }
 
 .primary,
@@ -859,9 +915,14 @@
   color: var(--ink);
 }
 
-.secondary:hover {
+.secondary:hover:not(:disabled) {
   border-color: var(--sand-deep);
   background: var(--ivory);
+}
+
+.secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* ---- Phones and tablets ---- */
@@ -932,6 +993,33 @@
 
   .foot {
     padding: 14px 20px;
+  }
+
+  /* The poses step has a note and two buttons: the note takes the first row, the buttons the second
+     (kept slim so that both fit side by side). */
+  .foot[data-step="3"] {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .foot[data-step="3"] .primary,
+  .foot[data-step="3"] .secondary {
+    padding-inline: 14px;
+  }
+
+  .foot[data-step="3"] .secondary {
+    flex: none;
+  }
+
+  .foot[data-step="3"] .primary {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .foot[data-step="3"] .footMiddle {
+    order: -1;
+    flex: 1 0 100%;
+    text-align: left;
   }
 
   .footNote {
