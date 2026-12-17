@@ -27,7 +27,9 @@ import { seedDb } from "./seed";
  * in the app touches the file.
  */
 
-const DIR = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
+/** The folder with everything the studio saved: the data file, and the files it uploaded (see lib/uploads.ts). */
+export const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
+const DIR = DATA_DIR;
 const FILE = path.join(DIR, "db.json");
 
 const empty = (): Db => ({ clients: [], works: [], reservations: [], collabs: [], events: [] });
@@ -84,8 +86,11 @@ export const newId = () => randomUUID();
 
 /* ----------------------------------------------- Requests from the public site */
 
-/** What a visitor sends: who they are and the days they want (at least one). The rest is filled in here. */
-export type NewReservation = Omit<ReservationRecord, "id" | "status" | "createdAt" | "preferredDate" | "dates" | "email"> & { dates: string[] };
+/** What a visitor sends: who they are, the days they want (at least one) and the poses they liked (maybe none). The rest is filled in here. */
+export type NewReservation = Omit<ReservationRecord, "id" | "status" | "createdAt" | "preferredDate" | "dates" | "email" | "poses"> & {
+  dates: string[];
+  poses: string[];
+};
 
 /**
  * `full`       some of the days already have two confirmed reservations (the days are listed)
@@ -98,8 +103,11 @@ export type AddReservationResult = { ok: true } | { ok: false; reason: "full" | 
  * until the studio confirms it (see `updateReservationStatus`), so it does not change the "1/2" of any
  * day. It is refused when a day already has its two confirmed reservations, and when the same person
  * already has a request for that day, so a double click on "Confirm" saves one request, not two.
+ *
+ * The studio can also add a booking itself, with the same details, already "confirmed": it is on the
+ * agenda at once and takes a place on each of its days, under the same two-a-day limit.
  */
-export function addReservation(input: NewReservation): Promise<AddReservationResult> {
+export function addReservation(input: NewReservation, status: "new" | "confirmed" = "new"): Promise<AddReservationResult> {
   return mutateDb((db): AddReservationResult => {
     const me = clientKey(input);
     const active = db.reservations.filter((item) => ACTIVE_STATUSES.includes(item.status));
@@ -113,7 +121,16 @@ export function addReservation(input: NewReservation): Promise<AddReservationRes
     if (full.length > 0) return { ok: false, reason: "full", dates: full };
 
     const dates = [...new Set(input.dates)].sort();
-    db.reservations.unshift({ ...input, dates, preferredDate: dates[0], id: newId(), status: "new", createdAt: new Date().toISOString() });
+    const now = new Date().toISOString();
+    db.reservations.unshift({
+      ...input,
+      dates,
+      preferredDate: dates[0],
+      id: newId(),
+      status,
+      createdAt: now,
+      ...(status === "confirmed" ? { acceptedAt: now } : {}),
+    });
     return { ok: true };
   });
 }
@@ -135,7 +152,16 @@ export function updateReservationStatus(
       const full = overbookedDays(db.reservations, item);
       if (full.length > 0) return { ok: false as const, reason: "full" as const, dates: full };
     }
+    const now = new Date().toISOString();
+    // The agenda needs to know what came first: a canceled booking gives its date up to one accepted after it.
+    if (status === "confirmed" && item.status !== "confirmed") {
+      item.acceptedAt = now;
+      delete item.canceledAt;
+    }
+    if (status === "canceled") item.canceledAt = now;
     item.status = status;
+    // A session that is no longer on the agenda is not "done" either (it starts again if it is accepted again).
+    if (status !== "confirmed") item.done = false;
     return { ok: true as const };
   });
 }

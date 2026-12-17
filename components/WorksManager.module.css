@@ -30,7 +30,7 @@
 .nothing {
   padding: 18px 22px;
   border: 1px dashed var(--line);
-  border-radius: 20px;
+  border-radius: 10px;
   font-size: 15px;
   line-height: 22px;
   color: var(--brown);
@@ -242,7 +242,6 @@
   background: var(--ink);
   font-size: 11px;
   line-height: 14px;
-  letter-spacing: 0.06em;
   color: #fff;
 }
 

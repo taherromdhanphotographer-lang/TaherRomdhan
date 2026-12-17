@@ -1,255 +1,242 @@
-/* The schedule: a month calendar beside the selected day, then what is coming up. */
-
-/* Each kind of entry has one colour, used for its dot, its chip, its label and its card. */
-
-.chip[data-kind="shoot"],
-.dot[data-kind="shoot"],
-.kind[data-kind="shoot"],
-.item[data-kind="shoot"] {
-  --tone: #a68d6c;
-}
-
-.chip[data-kind="editing"],
-.dot[data-kind="editing"],
-.kind[data-kind="editing"],
-.item[data-kind="editing"] {
-  --tone: #6d7fa3;
-}
-
-.chip[data-kind="meeting"],
-.dot[data-kind="meeting"],
-.kind[data-kind="meeting"],
-.item[data-kind="meeting"] {
-  --tone: #8b6aa3;
-}
-
-.chip[data-kind="delivery"],
-.dot[data-kind="delivery"],
-.kind[data-kind="delivery"],
-.item[data-kind="delivery"] {
-  --tone: #3f7a54;
-}
-
-.chip[data-kind="other"],
-.dot[data-kind="other"],
-.kind[data-kind="other"],
-.item[data-kind="other"] {
-  --tone: #6b7280;
-}
-
-.chip[data-kind="booking"],
-.dot[data-kind="booking"],
-.kind[data-kind="booking"],
-.item[data-kind="booking"] {
-  --tone: #b3402f;
-}
-
-.chip[data-kind="session"],
-.dot[data-kind="session"],
-.kind[data-kind="session"],
-.item[data-kind="session"] {
-  --tone: #594638;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-/* ---- Calendar ---- */
+/* The agenda: a month calendar of the accepted bookings. Blue is booked, green is done, red is canceled.
+   The panel and the buttons come from Dash.module.css; the booking's details reuse RequestsBoard.module.css. */
 
 .calendar {
-  padding: 22px;
+  padding: 16px;
 }
 
 .calendarHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
+  gap: 10px 16px;
+  margin-bottom: 14px;
 }
 
 .month {
   margin: 0;
-  font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 24px;
-  line-height: 30px;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 24px;
 }
 
 .nav {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.round {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
+.round,
+.todayButton {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
+  border: 1px solid var(--c-line-sand);
+  border-radius: 8px;
   background: #fff;
-  color: var(--ink);
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
-}
-
-.round:hover {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
-}
-
-.round:active {
-  transform: scale(0.92);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 500;
+  font-size: 14px;
+  transition: background-color 0.15s ease;
 }
 
 .todayButton {
-  height: 38px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  background: #fff;
-  text-transform: uppercase;
-  color: var(--ink);
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+  padding: 0 12px;
 }
 
+.round:hover,
 .todayButton:hover {
-  border-color: var(--ink);
-  background: var(--ivory);
+  background: var(--c-surface-hover);
 }
 
 .round:focus-visible,
-.todayButton:focus-visible,
-.cell:focus-visible,
-.upcomingRow:focus-visible {
-  outline: 2px solid var(--sand-deep);
+.todayButton:focus-visible {
+  outline: 2px solid var(--c-text);
   outline-offset: 2px;
 }
 
-.weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 6px;
-  text-align: center;
-  text-transform: uppercase;
-  color: var(--placeholder);
-}
+/* ------------------------------------------------------------------ The month */
 
+.weekdays,
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
+}
+
+/* How far a bar reaches to join the next day: the cell's padding and border, the gap, and the next cell's border and padding. */
+.grid {
+  --join: 22px;
+}
+
+.weekdays {
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-muted);
+  text-align: center;
 }
 
 .cell {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
-  min-height: 96px;
+  min-height: 104px;
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
   background: #fff;
+  color: inherit;
+  font: inherit;
   text-align: left;
-  color: var(--ink);
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    transform 0.25s cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
-.cell:hover {
-  border-color: var(--sand-deep);
-  transform: translateY(-1px);
-}
-
+/* The days of the months either side of the one shown. */
 .cell[data-outside] {
-  background: transparent;
-  color: var(--placeholder);
+  background: #fafaf9;
+  color: var(--c-muted);
 }
 
-.cell[data-outside] .chip {
-  opacity: 0.6;
+.cell[data-outside] .dayNumber {
+  opacity: 0.55;
 }
 
-.cell[data-selected] {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
+/* Every day is a button: a day with a booking opens it; an empty day adds a booking on it. A booked day is blue
+   while something on it is still to do, green when all of it is done, red when all of it was canceled. */
+button.cell {
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+button.cell:not([data-state]):hover {
+  background: #f6f6f4;
+}
+
+button.cell[data-state="booked"] {
+  border-color: #b7d0fa;
+  background: #eaf2ff;
+}
+
+button.cell[data-state="done"] {
+  border-color: #b6dcbf;
+  background: #e8f6ec;
+}
+
+button.cell[data-state="canceled"] {
+  border-color: #efc2bb;
+  background: #fcefed;
+}
+
+button.cell:hover {
+  box-shadow: 0 0 0 2px rgba(28, 28, 26, 0.18);
+}
+
+button.cell:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: 1px;
 }
 
 .dayNumber {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: flex-start;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
   border-radius: 9999px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 
 .cell[data-today] .dayNumber {
-  background: var(--ink);
+  background: var(--c-text);
   color: #fff;
 }
 
-.chips {
+/* The bookings of a day, one above the other. */
+.lanes {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  width: 100%;
   min-width: 0;
 }
 
-.chip {
-  display: block;
-  overflow: hidden;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--tone) 14%, #fff);
-  border-left: 3px solid var(--tone);
-  font-size: 11.5px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink);
+/* A place for one booking. It is empty when the booking in this lane is not on this day, so a booking
+   over several days stays on the same line. */
+.slot {
+  position: relative;
+  height: 22px;
 }
 
-.chip b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+/* The day's part of the booking: a bar that reaches into the days it is joined to, so that days in a row read as one. */
+.bar {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 5px;
+}
+
+.bar[data-before] {
+  left: calc(-1 * var(--join));
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.bar[data-after] {
+  right: calc(-1 * var(--join));
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bar[data-state="booked"] {
+  background: #2f6fe4;
+}
+
+.bar[data-state="done"] {
+  background: #2f9e55;
+}
+
+.bar[data-state="canceled"] {
+  background: #c9503f;
+}
+
+/* The name, written once over the days of the bar that are in this week. A press goes through it to the day. */
+.barName {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: calc(var(--span) * 100% + (var(--span) - 1) * var(--join));
+  overflow: hidden;
+  padding: 0 7px;
+  box-sizing: border-box;
+  color: #fff;
+  font-weight: 500;
+  font-size: 12.5px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A canceled booking keeps its name on the agenda, struck through. */
+.barName[data-state="canceled"] {
+  text-decoration: line-through;
 }
 
 .more {
-  padding-left: 4px;
-  color: var(--placeholder);
-}
-
-.dots {
-  display: none;
-  gap: 3px;
-  margin-top: auto;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-muted);
 }
 
 .dot {
@@ -257,294 +244,220 @@
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: var(--tone, var(--sand-deep));
+}
+
+.dot[data-state="booked"] {
+  background: #2f6fe4;
+}
+
+.dot[data-state="done"] {
+  background: #2f9e55;
+}
+
+.dot[data-state="canceled"] {
+  background: #c9503f;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 18px 0 0;
+  gap: 8px 20px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
-  color: var(--brown);
+  font-size: 13.5px;
+  line-height: 18px;
+  color: var(--c-muted);
 }
 
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
-/* ---- Selected day ---- */
+/* ------------------------------------------------------------------ The day's bookings (dialog) */
 
-.day {
-  position: sticky;
-  top: 24px;
-  padding: 22px;
-}
-
-.dayHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.dayTitle {
-  margin: 4px 0 0;
-  font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 20px;
-  line-height: 26px;
-  letter-spacing: -0.02em;
-}
-
-.nothing {
-  padding: 18px 0 6px;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--placeholder);
-}
-
-.items {
+.bookings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.item {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--tone);
-  border-radius: 14px;
-  background: #fff;
+.booking {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.item[data-done] {
-  background: var(--ivory-soft);
+.bookings > li + li {
+  padding-top: 24px;
+  border-top: 1px solid var(--c-line);
 }
 
-.item[data-done] .itemTitle {
-  text-decoration: line-through;
-  color: var(--placeholder);
-}
-
-.itemHead {
+.bookingHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 12px;
 }
 
-.time {
-  color: var(--brown);
-  font-variant-numeric: tabular-nums;
-}
-
-.kind {
-  text-transform: uppercase;
-  color: var(--tone);
-}
-
-.itemTitle {
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 22px;
-}
-
-.itemMeta,
-.itemNotes {
-  margin-top: 2px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--brown);
-}
-
-.itemNotes {
-  color: var(--placeholder);
-}
-
-.itemActions {
-  margin-top: 12px;
-}
-
-/* ---- Coming up ---- */
-
-.upcoming {
+.bookingName {
   margin: 0;
-  padding: 6px 0;
-  list-style: none;
-}
-
-.upcoming li + li {
-  border-top: 1px solid var(--line);
-}
-
-.upcomingRow {
-  display: grid;
-  grid-template-columns: 88px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 22px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  color: var(--ink);
-  transition: background-color 0.2s ease;
-}
-
-.upcomingRow:hover {
-  background: var(--ivory-soft);
-}
-
-.upcomingDate {
-  color: var(--brown);
-  text-transform: uppercase;
-}
-
-.upcomingText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.upcomingTitle {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 17px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
 
-.upcomingMeta {
-  overflow: hidden;
+.tag {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.tag[data-state="booked"] {
+  background: #e1ecfd;
+  color: #1d4fb3;
+}
+
+.tag[data-state="done"] {
+  background: #dff1e4;
+  color: #226b3c;
+}
+
+.tag[data-state="canceled"] {
+  background: #f8e3df;
+  color: #8e2f20;
+}
+
+.canceledNote {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fcefed;
   font-size: 14px;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--placeholder);
+  line-height: 21px;
+  color: #8e2f20;
 }
 
-.upcomingTime {
-  color: var(--brown);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Form ---- */
-
-.timeRow {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  align-items: end;
-  gap: 14px;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ink);
-}
-
-/* ---- Smaller screens ---- */
-
-@media (max-width: 1100px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .day {
-    position: static;
-  }
-}
+/* ------------------------------------------------------------------ Phones */
 
 @media (max-width: 640px) {
   .calendar {
-    padding: 14px;
+    padding: 12px;
   }
 
-  .calendarHead {
-    flex-wrap: wrap;
-  }
-
-  .month {
-    font-size: 20px;
-  }
-
-  .grid,
-  .weekdays {
+  .weekdays,
+  .grid {
     gap: 3px;
   }
 
-  /* Cells are too narrow for words here: the number and a dot for each entry say enough. */
+  .grid {
+    --join: 9px;
+  }
+
+  /* The cells are too small for names: the number, and a thin bar for each booking (still one bar over several days). */
   .cell {
-    min-height: 58px;
-    padding: 6px 4px;
-    border-radius: 10px;
     align-items: center;
+    gap: 4px;
+    min-height: 52px;
+    padding: 6px 2px;
   }
 
-  .dayNumber {
-    align-self: center;
+  .slot {
+    height: 7px;
   }
 
-  .chips {
+  .bar {
+    border-radius: 4px;
+  }
+
+  .barName,
+  .more {
     display: none;
-  }
-
-  .dots {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .upcomingRow {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 14px 16px;
-  }
-
-  .upcomingDate {
-    grid-column: 1 / -1;
-  }
-
-  .upcomingTime {
-    grid-column: 2;
-  }
-
-  .timeRow {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .timeRow .check {
-    grid-column: 1 / -1;
-    min-height: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .round,
-  .cell,
   .todayButton,
-  .upcomingRow {
+  button.cell {
     transition: none;
   }
+}
 
-  .round:active,
-  .cell:hover {
-    transform: none;
-  }
+/* ------------------------------------------------------------------ Add a booking (dialog) */
+
+.poseField {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.poseGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+/* A pose: its picture and name, in a box that is outlined once it is chosen. */
+.poseOption {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.poseOption:hover {
+  border-color: #b9b9b3;
+}
+
+.poseOption:has(.poseCheck:checked) {
+  border-color: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-text);
+}
+
+.poseOption:has(.poseCheck:focus-visible) {
+  outline: 2px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+/* The checkbox is hidden; the whole box is the control. */
+.poseCheck {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.poseArt {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+}
+
+.poseImage {
+  box-sizing: border-box;
+  padding: 4px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.poseName {
+  padding: 3px 6px 6px;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
 }

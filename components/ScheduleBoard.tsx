@@ -1,52 +1,72 @@
 "use client";
 
-import Link from "next/link";
-import { startTransition, useActionState, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
-import { deleteEventAction, saveEventAction, toggleEventDoneAction, type FormResult } from "@/app/admin/actions";
-import { addDays, addMonths, daysInMonth, formatLongDate, formatMonth, formatShortDate, localISO, parseISO, weekdayOf } from "@/lib/availability";
-import type { ScheduleData } from "@/lib/dal";
-import { EVENT_KINDS, STAGES, type Client, type EventKind, type ScheduleEvent } from "@/lib/dashboard";
+import { useActionState, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import Image from "next/image";
+import { addBookingAction, setReservationDone, setReservationStatus } from "@/app/admin/actions";
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  describeDays,
+  describeTime,
+  formatLongDate,
+  formatMonth,
+  formatShortDate,
+  localISO,
+  parseISO,
+  weekdayOf,
+} from "@/lib/availability";
+import { bookingsByDate } from "@/lib/agenda";
+import { SESSION_TYPES } from "@/lib/content";
+import type { ScheduleBooking, ScheduleData } from "@/lib/dal";
+import { POSES, posesOf, poseSrc } from "@/lib/poses";
 import DashDialog from "./DashDialog";
+import Pager from "./Pager";
 import styles from "./Dash.module.css";
+import board from "./RequestsBoard.module.css";
 import local from "./ScheduleBoard.module.css";
-
-type Kind = EventKind | "booking" | "session";
-
-/** One line of the schedule: an entry the studio made, or a booking or session that exists elsewhere. */
-type Item = {
-  key: string;
-  date: string;
-  /** "HH:MM", or "" for an all-day item. */
-  start: string;
-  end: string;
-  kind: Kind;
-  title: string;
-  /** The client, the place, or what it is. */
-  meta: string;
-  notes: string;
-  done: boolean;
-  /** Set for the studio's own entries, which can be edited. */
-  event?: ScheduleEvent;
-  /** Set for the others: where to manage them. */
-  href?: string;
-};
-
-const KIND_LABEL: Record<Kind, string> = {
-  ...(Object.fromEntries(EVENT_KINDS.map((kind) => [kind.id, kind.label])) as Record<EventKind, string>),
-  booking: "Booking",
-  session: "Session",
-};
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-// A booking without a time is one the visitor only gave a day for: the time is agreed with them afterwards.
-const timeLabel = (item: Pick<Item, "kind" | "start" | "end">) =>
-  !item.start ? (item.kind === "booking" ? "Time to agree" : "All day") : item.end ? `${item.start} – ${item.end}` : item.start;
-const byTime = (a: Item, b: Item) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
+const STATE_LABEL = { booked: "Booked", done: "Done", canceled: "Canceled" } as const;
 
-type Editing = { event: ScheduleEvent | null; date: string } | null;
+type View = "agenda" | "list";
+type Range = "upcoming" | "past" | "all";
 
-export default function ScheduleBoard({ today: serverToday, events, bookings, sessions, clients }: ScheduleData) {
+/** How many bookings a page of the list holds. */
+const PAGE_SIZE = 8;
+
+/** The colour of a booking's status word in the list (the same words the Requests list uses). */
+const TONE = { booked: "new", done: "good", canceled: "bad" } as const;
+
+const RANGES: { value: Range; label: string }[] = [
+  { value: "upcoming", label: "Upcoming" },
+  { value: "past", label: "Past" },
+  { value: "all", label: "All" },
+];
+
+/** How many bookings a day shows, one above the other. More are counted ("+1 more"); the day's window has them all. */
+const LANES_SHOWN = 2;
+
+/** A booking with its first and last day, which the list sorts and sorts out by. */
+type Entry = { booking: ScheduleBooking; first: string; last: string };
+
+const sessionLabel = (value: string) => SESSION_TYPES.find((entry) => entry.value === value)?.label ?? value;
+
+/**
+ * The agenda: a month calendar of the bookings the studio has accepted. A day with a booking is blue, green once
+ * the session is done, and red when the booking was canceled (it stays on the agenda, marked as canceled, until
+ * another booking is accepted for its date and takes its place). Pressing a day opens its bookings, with the
+ * details and the two things the studio can do about one that is still to do: mark it done, or cancel it. The
+ * studio can also add a work date itself ("Add booking", or a press on an empty day), with the same details a
+ * client's request has.
+ *
+ * A booking over several days is one bar across them with one name on it, not a name on every day.
+ *
+ * The same bookings can be read as a list instead, laid out like the Requests list: a row for each one, with
+ * the same two buttons on a booking that is still to do and a Details button that opens everything about it.
+ */
+export default function ScheduleBoard({ today: serverToday, bookings }: ScheduleData) {
   // The server's date (UTC) while the page loads, then the date where the studio is.
   const today = useSyncExternalStore(
     () => () => {},
@@ -54,79 +74,45 @@ export default function ScheduleBoard({ today: serverToday, events, bookings, se
     () => serverToday,
   );
 
+  const [view, setView] = useState<View>("agenda");
+  const [range, setRange] = useState<Range>("upcoming");
+  // The page of the list, counted from 1. It starts over when the filter changes.
+  const [pageNumber, setPageNumber] = useState(1);
+  // The booking whose details are shown from the list. Closing keeps its id, so the dialog still has its content while it fades out.
+  const [listDetail, setListDetail] = useState<{ id: string; open: boolean } | null>(null);
   const [month, setMonth] = useState(`${serverToday.slice(0, 7)}-01`);
-  const [selected, setSelected] = useState(serverToday);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [removing, setRemoving] = useState<ScheduleEvent | null>(null);
+  // The day whose bookings are shown. Closing keeps its date, so the dialog still has its content while it fades out.
+  const [detail, setDetail] = useState<{ date: string; open: boolean } | null>(null);
 
-  const clientName = useMemo(() => new Map(clients.map((client) => [client.id, client.name])), [clients]);
+  // The bookings of each day (see bookingsByDate: a canceled one gives its date up to a booking accepted after it).
+  const byDate = useMemo(() => bookingsByDate(bookings), [bookings]);
 
-  // Every item, grouped by day.
-  const byDate = useMemo(() => {
-    const map = new Map<string, Item[]>();
-    const add = (item: Item) => {
-      const list = map.get(item.date);
-      if (list) list.push(item);
-      else map.set(item.date, [item]);
-    };
-
-    for (const event of events) {
-      add({
-        key: `event:${event.id}`,
-        date: event.date,
-        start: event.start,
-        end: event.end,
-        kind: event.kind,
-        title: event.title,
-        meta: [clientName.get(event.clientId), event.place].filter(Boolean).join(" · "),
-        notes: event.notes,
-        done: event.done,
-        event,
+  // The list: the bookings that are on the agenda (a canceled one that another booking has replaced is not), with
+  // the days they span.
+  const entries = useMemo(() => {
+    const onAgenda = new Set<string>();
+    for (const list of byDate.values()) for (const booking of list) onAgenda.add(booking.id);
+    return bookings
+      .filter((booking) => onAgenda.has(booking.id))
+      .map((booking): Entry => {
+        const days = [...booking.dates].sort();
+        return { booking, first: days[0], last: days[days.length - 1] };
       });
-    }
-    for (const booking of bookings) {
-      add({
-        // A reservation for several days appears once on each of them.
-        key: `booking:${booking.id}:${booking.date}`,
-        date: booking.date,
-        start: booking.start,
-        end: booking.end,
-        kind: "booking",
-        title: booking.name,
-        meta: "Confirmed reservation",
-        notes: "",
-        done: false,
-        href: "/admin/requests",
-      });
-    }
-    for (const session of sessions) {
-      add({
-        key: `session:${session.id}`,
-        date: session.date,
-        start: "",
-        end: "",
-        kind: "session",
-        title: session.title,
-        meta: [session.client, STAGES.find((stage) => stage.id === session.stage)?.label].filter(Boolean).join(" · "),
-        notes: "",
-        done: false,
-        href: "/admin/works",
-      });
-    }
-    for (const list of map.values()) list.sort(byTime);
-    return map;
-  }, [events, bookings, sessions, clientName]);
-
-  // The next things to do, from today on: what is not yet done.
-  const upcoming = useMemo(
-    () =>
-      [...byDate.entries()]
-        .filter(([date]) => date >= today)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .flatMap(([, list]) => list.filter((item) => !item.done))
-        .slice(0, 8),
-    [byDate, today],
+  }, [bookings, byDate]);
+  const upcoming = entries.filter((entry) => entry.last >= today);
+  const past = entries.filter((entry) => entry.last < today);
+  const counts: Record<Range, number> = { upcoming: upcoming.length, past: past.length, all: entries.length };
+  // Soonest first; the past starts with the most recent.
+  const listed = [...(range === "upcoming" ? upcoming : range === "past" ? past : entries)].sort((a, b) =>
+    range === "past" ? b.first.localeCompare(a.first) : a.first.localeCompare(b.first),
   );
+  // Answering a booking can leave fewer pages than the one being shown: stay on the last one.
+  const pageCount = Math.max(1, Math.ceil(listed.length / PAGE_SIZE));
+  const page = Math.min(pageNumber, pageCount);
+  const firstShown = (page - 1) * PAGE_SIZE;
+  const onPage = listed.slice(firstShown, firstShown + PAGE_SIZE);
+  const listSelected = listDetail ? bookings.find((booking) => booking.id === listDetail.id) : undefined;
+  const closeListDetail = () => setListDetail((open) => (open ? { ...open, open: false } : null));
 
   // The weeks of the month shown, Monday first, padded with the days of the months either side.
   const parsed = parseISO(month);
@@ -138,37 +124,117 @@ export default function ScheduleBoard({ today: serverToday, events, bookings, se
     return Array.from({ length: weeks * 7 }, (_, index) => addDays(first, index));
   }, [month, parsed]);
 
-  const goTo = (date: string) => {
-    setSelected(date);
-    setMonth(`${date.slice(0, 7)}-01`);
-  };
+  // Each booking keeps one lane (a row in the day cells) for all its days, so that a booking over several days
+  // lines up as one bar. Longer bookings starting the same day come first.
+  const laneOf = useMemo(() => {
+    const seen = new Map<string, ScheduleBooking>();
+    for (const date of cells) for (const booking of byDate.get(date) ?? []) seen.set(booking.id, booking);
+    const order = [...seen.values()].sort((a, b) => {
+      const [firstA, firstB] = [[...a.dates].sort()[0], [...b.dates].sort()[0]];
+      return firstA.localeCompare(firstB) || b.dates.length - a.dates.length || a.id.localeCompare(b.id);
+    });
+    const taken: Set<string>[] = [];
+    const lanes = new Map<string, number>();
+    for (const booking of order) {
+      let lane = taken.findIndex((days) => !booking.dates.some((day) => days.has(day)));
+      if (lane === -1) lane = taken.push(new Set()) - 1;
+      for (const day of booking.dates) taken[lane].add(day);
+      lanes.set(booking.id, lane);
+    }
+    return lanes;
+  }, [cells, byDate]);
+  const isOn = (booking: ScheduleBooking, day: string) => (byDate.get(day) ?? []).some((item) => item.id === booking.id);
 
-  const dayItems = byDate.get(selected) ?? [];
+  const dayBookings = detail ? (byDate.get(detail.date) ?? []) : [];
+  const close = () => setDetail((open) => (open ? { ...open, open: false } : null));
+
+  // The form to add a booking. Each opening has its own key, so the form starts empty every time.
+  const [adding, setAdding] = useState<{ key: number; date: string; open: boolean } | null>(null);
+  const openAdd = (date: string) => setAdding((current) => ({ key: (current?.key ?? 0) + 1, date, open: true }));
+  const closeAdd = () => setAdding((current) => (current ? { ...current, open: false } : null));
 
   return (
     <div className={styles.page}>
       <header className={styles.pageHead}>
         <div className={styles.headText}>
-          <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Schedule</h1>
           <p className={styles.sub}>
-            Your shoots, edits, calls and deliveries in one calendar. Confirmed bookings and your clients’ sessions appear here too.
+            {view === "agenda"
+              ? "The bookings you have accepted. Open a date to see the details, then mark it done or cancel it. A canceled one stays here, in red, until another booking takes its date."
+              : "Every booking you have accepted, with its details. Mark one done or cancel it right here. A canceled one stays, in red, until another booking takes its date."}
           </p>
         </div>
-        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => setEditing({ event: null, date: selected })}>
-          Add to schedule
+        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => openAdd(today)}>
+          Add booking
         </button>
       </header>
 
-      <div className={local.layout}>
-        <section className={`${styles.card} ${local.calendar}`} aria-label="Calendar">
+      <div className={styles.toolbar}>
+        <div className={styles.chips} role="group" aria-label="View">
+          <button type="button" className={styles.chip} aria-pressed={view === "agenda"} onClick={() => setView("agenda")}>
+            Agenda
+          </button>
+          <button type="button" className={styles.chip} aria-pressed={view === "list"} onClick={() => setView("list")}>
+            List
+          </button>
+        </div>
+        {view === "list" && (
+          <div className={styles.chips} role="group" aria-label="Show">
+            {RANGES.map((entry) => (
+              <button
+                key={entry.value}
+                type="button"
+                className={styles.chip}
+                aria-pressed={range === entry.value}
+                onClick={() => {
+                  setRange(entry.value);
+                  setPageNumber(1);
+                }}
+              >
+                {entry.label}
+                <span className={styles.chipCount}>{counts[entry.value]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {view === "list" &&
+        (listed.length === 0 ? (
+          <div className={`${styles.card} ${styles.empty}`}>
+            <p className={styles.emptyTitle}>Nothing here</p>
+            <p className={styles.emptyText}>
+              {range === "all" ? "Accepted bookings will appear here." : `No ${range} bookings.`} Press “Add booking” to put a work date on the agenda.
+            </p>
+          </div>
+        ) : (
+          <>
+            <ul className={`${styles.card} ${board.list}`}>
+              {onPage.map((entry) => (
+                <BookingRow key={entry.booking.id} booking={entry.booking} onOpen={() => setListDetail({ id: entry.booking.id, open: true })} />
+              ))}
+            </ul>
+            <Pager
+              page={page}
+              pageCount={pageCount}
+              from={firstShown}
+              count={onPage.length}
+              total={listed.length}
+              label="Pages of bookings"
+              onPage={setPageNumber}
+            />
+          </>
+        ))}
+
+      {view === "agenda" && (
+        <section className={`${styles.card} ${local.calendar}`} aria-label="Agenda">
           <div className={local.calendarHead}>
             <h2 className={local.month}>{formatMonth(month)}</h2>
             <div className={local.nav}>
               <button type="button" className={local.round} aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
                 <Chevron direction="left" />
               </button>
-              <button type="button" className={`mono ${local.todayButton}`} onClick={() => goTo(today)}>
+              <button type="button" className={local.todayButton} onClick={() => setMonth(`${today.slice(0, 7)}-01`)}>
                 Today
               </button>
               <button type="button" className={local.round} aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>
@@ -177,190 +243,137 @@ export default function ScheduleBoard({ today: serverToday, events, bookings, se
             </div>
           </div>
 
-          <div className={`mono ${local.weekdays}`} aria-hidden="true">
+          <div className={local.weekdays} aria-hidden="true">
             {WEEKDAYS.map((name) => (
               <span key={name}>{name}</span>
             ))}
           </div>
 
           <div className={local.grid}>
-            {cells.map((date) => {
+            {cells.map((date, index) => {
               const items = byDate.get(date) ?? [];
-              const open = items.filter((item) => !item.done);
+              const attributes = {
+                className: local.cell,
+                "data-today": date === today ? "" : undefined,
+                "data-outside": date.slice(0, 7) !== month.slice(0, 7) ? "" : undefined,
+              };
+              const dayNumber = <span className={local.dayNumber}>{Number(date.slice(8))}</span>;
+
+              // A day with nothing booked: pressing it adds a booking on that date.
+              if (items.length === 0) {
+                return (
+                  <button key={date} type="button" {...attributes} aria-label={`Add a booking on ${formatLongDate(date)}`} onClick={() => openAdd(date)}>
+                    {dayNumber}
+                  </button>
+                );
+              }
+
+              // Blue while something on the day is still to do; otherwise green if any of it was done; red when all of it was canceled.
+              const state = items.some((item) => item.state === "booked") ? "booked" : items.some((item) => item.state === "done") ? "done" : "canceled";
               return (
                 <button
                   key={date}
                   type="button"
-                  className={local.cell}
-                  data-today={date === today ? "" : undefined}
-                  data-selected={date === selected ? "" : undefined}
-                  data-outside={date.slice(0, 7) !== month.slice(0, 7) ? "" : undefined}
-                  aria-pressed={date === selected}
-                  aria-label={`${formatLongDate(date)}, ${items.length === 0 ? "nothing planned" : `${items.length} ${items.length === 1 ? "entry" : "entries"}`}`}
-                  onClick={() => setSelected(date)}
+                  {...attributes}
+                  data-state={state}
+                  aria-label={`${formatLongDate(date)}: ${items.map((item) => `${item.name}${item.state === "booked" ? "" : ` (${item.state})`}`).join(", ")}`}
+                  onClick={() => setDetail({ date, open: true })}
                 >
-                  <span className={local.dayNumber}>{Number(date.slice(8))}</span>
-                  <span className={local.chips}>
-                    {open.slice(0, 2).map((item) => (
-                      <span key={item.key} className={local.chip} data-kind={item.kind}>
-                        {item.title}
-                      </span>
-                    ))}
-                    {open.length > 2 && <span className={`mono ${local.more}`}>+{open.length - 2} more</span>}
-                  </span>
-                  {/* On a phone the cell is too small for words: just a dot for each entry. */}
-                  <span className={local.dots} aria-hidden="true">
-                    {items.slice(0, 4).map((item) => (
-                      <span key={item.key} className={local.dot} data-kind={item.kind} />
-                    ))}
+                  {dayNumber}
+                  <span className={local.lanes}>
+                    {Array.from({ length: Math.min(LANES_SHOWN, Math.max(...items.map((item) => laneOf.get(item.id) ?? 0)) + 1) }, (_, lane) => {
+                      const booking = items.find((item) => laneOf.get(item.id) === lane);
+                      if (!booking) return <span key={lane} className={local.slot} />;
+                      // A booking over several days is one bar: each day draws its part, reaching into the days either side of it
+                      // (but not past the end of the week), and the name is written once, where the bar starts in the week.
+                      const column = index % 7;
+                      const joinsBefore = column > 0 && isOn(booking, addDays(date, -1));
+                      const joinsAfter = column < 6 && isOn(booking, addDays(date, 1));
+                      let span = 1;
+                      while (column + span <= 6 && isOn(booking, addDays(date, span))) span++;
+                      return (
+                        <span key={lane} className={local.slot}>
+                          <span
+                            className={local.bar}
+                            data-state={booking.state}
+                            data-before={joinsBefore ? "" : undefined}
+                            data-after={joinsAfter ? "" : undefined}
+                          />
+                          {!joinsBefore && (
+                            <span className={local.barName} data-state={booking.state} style={{ "--span": span } as CSSProperties}>
+                              {booking.name}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                    {items.filter((item) => (laneOf.get(item.id) ?? 0) >= LANES_SHOWN).length > 0 && (
+                      <span className={local.more}>+{items.filter((item) => (laneOf.get(item.id) ?? 0) >= LANES_SHOWN).length} more</span>
+                    )}
                   </span>
                 </button>
               );
             })}
           </div>
 
-          <ul className={`mono ${local.legend}`} aria-label="Key">
-            {(Object.keys(KIND_LABEL) as Kind[]).map((kind) => (
-              <li key={kind}>
-                <span className={local.dot} data-kind={kind} aria-hidden="true" />
-                {KIND_LABEL[kind]}
-              </li>
-            ))}
+          <ul className={local.legend} aria-label="Key">
+            <li>
+              <span className={local.dot} data-state="booked" aria-hidden="true" />
+              Booked
+            </li>
+            <li>
+              <span className={local.dot} data-state="done" aria-hidden="true" />
+              Done
+            </li>
+            <li>
+              <span className={local.dot} data-state="canceled" aria-hidden="true" />
+              Canceled
+            </li>
           </ul>
         </section>
-
-        <aside className={`${styles.card} ${local.day}`} aria-label="Selected day">
-          <div className={local.dayHead}>
-            <div>
-              <p className="mono eyebrow">{selected === today ? "Today" : "Selected day"}</p>
-              <h2 className={local.dayTitle}>{formatLongDate(selected)}</h2>
-            </div>
-            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setEditing({ event: null, date: selected })}>
-              Add
-            </button>
-          </div>
-
-          {dayItems.length === 0 ? (
-            <p className={local.nothing}>Nothing planned. Use “Add” to put something on this day.</p>
-          ) : (
-            <ul className={local.items}>
-              {dayItems.map((item) => (
-                <li key={item.key} className={local.item} data-kind={item.kind} data-done={item.done ? "" : undefined}>
-                  <div className={local.itemHead}>
-                    <span className={`mono ${local.time}`}>{timeLabel(item)}</span>
-                    <span className={`mono ${local.kind}`} data-kind={item.kind}>
-                      {KIND_LABEL[item.kind]}
-                    </span>
-                  </div>
-                  <p className={local.itemTitle}>{item.title}</p>
-                  {item.meta && <p className={local.itemMeta}>{item.meta}</p>}
-                  {item.notes && <p className={local.itemNotes}>{item.notes}</p>}
-
-                  <div className={`${styles.btnRow} ${local.itemActions}`}>
-                    {item.event ? (
-                      <>
-                        <form action={toggleEventDoneAction}>
-                          <input type="hidden" name="id" value={item.event.id} />
-                          <button type="submit" className={`${styles.btn} ${styles.btnSmall}`}>
-                            {item.done ? "Mark as not done" : "Mark as done"}
-                          </button>
-                        </form>
-                        <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setEditing({ event: item.event ?? null, date: item.date })}>
-                          Edit
-                        </button>
-                        <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => setRemoving(item.event ?? null)}>
-                          Delete
-                        </button>
-                      </>
-                    ) : (
-                      item.href && (
-                        <Link href={item.href} className={`${styles.btn} ${styles.btnSmall}`}>
-                          {item.kind === "booking" ? "Open requests" : "Open works"}
-                        </Link>
-                      )
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </div>
-
-      <section className={styles.section} aria-labelledby="coming-up">
-        <div className={styles.sectionHead}>
-          <h2 id="coming-up" className={styles.h2}>
-            Coming up
-          </h2>
-        </div>
-        {upcoming.length === 0 ? (
-          <div className={`${styles.card} ${styles.empty}`}>
-            <p className={styles.emptyTitle}>All clear</p>
-            <p className={styles.emptyText}>Nothing is waiting from today on. Add a shoot, an edit or a delivery to plan ahead.</p>
-          </div>
-        ) : (
-          <ul className={`${styles.card} ${local.upcoming}`}>
-            {upcoming.map((item) => (
-              <li key={item.key}>
-                <button type="button" className={local.upcomingRow} onClick={() => goTo(item.date)}>
-                  <span className={`mono ${local.upcomingDate}`}>{item.date === today ? "Today" : formatShortDate(item.date)}</span>
-                  <span className={local.dot} data-kind={item.kind} aria-hidden="true" />
-                  <span className={local.upcomingText}>
-                    <span className={local.upcomingTitle}>{item.title}</span>
-                    <span className={local.upcomingMeta}>
-                      {[KIND_LABEL[item.kind], item.meta].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className={`mono ${local.upcomingTime}`}>{timeLabel(item)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      )}
 
       <DashDialog
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={editing?.event ? "Edit entry" : "Add to the schedule"}
-        description="A shoot, an edit, a call or a deadline. Add a time, or leave it all day."
+        open={Boolean(detail?.open && dayBookings.length > 0)}
+        onClose={close}
+        title={detail ? formatLongDate(detail.date) : "Bookings"}
+        description={dayBookings.length > 1 ? `${dayBookings.length} bookings on this day.` : undefined}
       >
-        {editing && (
-          <EventForm
-            key={editing.event?.id ?? `new-${editing.date}`}
-            event={editing.event}
-            defaultDate={editing.date}
-            clients={clients}
-            onClose={() => setEditing(null)}
-            onSaved={(date) => goTo(date)}
-          />
-        )}
+        <ul className={local.bookings}>
+          {dayBookings.map((booking) => (
+            <li key={booking.id}>
+              <BookingDetails booking={booking} />
+            </li>
+          ))}
+        </ul>
       </DashDialog>
 
       <DashDialog
-        open={removing !== null}
-        onClose={() => setRemoving(null)}
-        title="Delete this entry?"
-        description={removing ? `“${removing.title}” on ${formatLongDate(removing.date)} is removed from your schedule.` : undefined}
+        open={Boolean(listDetail?.open && listSelected)}
+        onClose={closeListDetail}
+        title={listSelected?.name ?? "Booking"}
+        description={listSelected ? describeDays(listSelected.dates, formatLongDate) : undefined}
       >
-        {removing && (
-          <form
-            className={styles.form}
-            action={async (formData) => {
-              await deleteEventAction(formData);
-              setRemoving(null);
+        {listSelected && <BookingDetails booking={listSelected} hideName />}
+      </DashDialog>
+
+      <DashDialog
+        open={Boolean(adding?.open)}
+        onClose={closeAdd}
+        title="Add a booking"
+        description="A work date the studio adds itself, with what a client's request form asks for. It goes straight on the agenda."
+      >
+        {adding && (
+          <AddBookingForm
+            key={adding.key}
+            defaultDate={adding.date}
+            onClose={closeAdd}
+            onAdded={(date) => {
+              closeAdd();
+              // Show the month it landed in.
+              setMonth(`${date.slice(0, 7)}-01`);
             }}
-          >
-            <input type="hidden" name="id" value={removing.id} />
-            <div className={styles.formActions}>
-              <button type="button" className={styles.btn} onClick={() => setRemoving(null)}>
-                Keep it
-              </button>
-              <button type="submit" className={`${styles.btn} ${styles.btnDark}`}>
-                Delete entry
-              </button>
-            </div>
-          </form>
+          />
         )}
       </DashDialog>
     </div>
@@ -369,135 +382,251 @@ export default function ScheduleBoard({ today: serverToday, events, bookings, se
 
 function Chevron({ direction }: { direction: "left" | "right" }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={direction === "left" ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
     </svg>
   );
 }
 
-/* ------------------------------------------------------------------ Form */
+/* ----------------------------------------------------------------- A booking */
 
-function EventForm({
-  event,
-  defaultDate,
-  clients,
-  onClose,
-  onSaved,
-}: {
-  event: ScheduleEvent | null;
-  defaultDate: string;
-  clients: Client[];
-  onClose: () => void;
-  onSaved: (date: string) => void;
-}) {
-  const [result, action, pending] = useActionState<FormResult, FormData>(saveEventAction, null);
-  const [allDay, setAllDay] = useState(event ? event.start === "" : false);
-  const [date, setDate] = useState(event?.date ?? defaultDate);
+function Detail({ term, children, wide }: { term: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`${board.detail} ${wide ? board.detailWide : ""}`}>
+      <dt>{term}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
 
-  const finish = useEffectEvent(() => {
-    onSaved(date);
-    onClose();
-  });
+/**
+ * One row of the list, laid out like a row of the Requests list: the name and what it is for, then (while it is
+ * still to do) Done and Cancel, or how it ended, then Details.
+ */
+function BookingRow({ booking, onOpen }: { booking: ScheduleBooking; onOpen: () => void }) {
+  const summary = [booking.sessionType && sessionLabel(booking.sessionType), describeDays(booking.dates, formatShortDate), describeTime(booking.timeSlot)]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <li className={board.row}>
+      <div className={board.text}>
+        <span className={board.name}>{booking.name}</span>
+        <span className={board.summary}>{summary}</span>
+      </div>
+      <div className={`${styles.btnRow} ${board.actions}`}>
+        {booking.state === "booked" ? (
+          <>
+            <form action={setReservationStatus}>
+              <input type="hidden" name="id" value={booking.id} />
+              <input type="hidden" name="status" value="canceled" />
+              <button type="submit" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`}>
+                Cancel
+              </button>
+            </form>
+            <form action={setReservationDone}>
+              <input type="hidden" name="id" value={booking.id} />
+              <input type="hidden" name="done" value="1" />
+              <button type="submit" className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`}>
+                Done
+              </button>
+            </form>
+          </>
+        ) : (
+          <span className={styles.pill} data-tone={TONE[booking.state]}>
+            {STATE_LABEL[booking.state]}
+          </span>
+        )}
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.btnSmall}`}
+          onClick={onOpen}
+          aria-haspopup="dialog"
+          aria-label={`Details of ${booking.name}'s booking`}
+        >
+          Details
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** One booking: what it is, and, while it is still to do, the two things to do about it. `hideName` when the dialog's title already says it. */
+function BookingDetails({ booking, hideName }: { booking: ScheduleBooking; hideName?: boolean }) {
+  const poses = posesOf(booking.poses);
+  const { state } = booking;
+  const telHref = `tel:${booking.phone.replace(/[^\d+]/g, "")}`;
+
+  return (
+    <div className={local.booking}>
+      <div className={local.bookingHead}>
+        {!hideName && <h3 className={local.bookingName}>{booking.name}</h3>}
+        <span className={local.tag} data-state={state}>
+          {STATE_LABEL[state]}
+        </span>
+      </div>
+
+      <dl className={board.details}>
+        {booking.phone && (
+          <Detail term="Phone">
+            <a href={telHref} className={board.link}>
+              {booking.phone}
+            </a>
+          </Detail>
+        )}
+        {/* Reservations made before the form asked for a phone number and an address have an email instead. */}
+        {booking.email && (
+          <Detail term="Email">
+            <a href={`mailto:${booking.email}`} className={board.link}>
+              {booking.email}
+            </a>
+          </Detail>
+        )}
+        {booking.sessionType && <Detail term="Session">{sessionLabel(booking.sessionType)}</Detail>}
+        <Detail term={booking.dates.length === 1 ? "Date" : "Dates"}>{describeDays(booking.dates, formatLongDate)}</Detail>
+        <Detail term="Time">{describeTime(booking.timeSlot)}</Detail>
+        {booking.address && <Detail term="Address">{booking.address}</Detail>}
+        {poses.length > 0 && (
+          <Detail term={`Poses (${poses.length})`} wide>
+            <ul className={board.poses}>
+              {poses.map((pose) => (
+                <li key={pose.id} className={board.pose}>
+                  <span className={board.poseArt}>
+                    <Image src={poseSrc(pose.id)} alt="" fill sizes="72px" className={board.poseImage} />
+                  </span>
+                  <span className={board.poseName}>{pose.title}</span>
+                </li>
+              ))}
+            </ul>
+          </Detail>
+        )}
+        {booking.notes && (
+          <Detail term="Notes" wide>
+            <p className={board.message}>{booking.notes}</p>
+          </Detail>
+        )}
+      </dl>
+
+      {state === "canceled" ? (
+        <p className={local.canceledNote}>This booking was canceled. Its days are free again. It can be accepted again from Requests.</p>
+      ) : (
+        <div className={`${styles.btnRow} ${board.modalActions}`}>
+          {state === "done" ? (
+            // A session marked done by mistake can be taken back.
+            <form action={setReservationDone}>
+              <input type="hidden" name="id" value={booking.id} />
+              <input type="hidden" name="done" value="0" />
+              <button type="submit" className={styles.btn}>
+                Not done yet
+              </button>
+            </form>
+          ) : (
+            <>
+              <form action={setReservationStatus}>
+                <input type="hidden" name="id" value={booking.id} />
+                <input type="hidden" name="status" value="canceled" />
+                <button type="submit" className={`${styles.btn} ${styles.btnDanger}`}>
+                  Cancel booking
+                </button>
+              </form>
+              <form action={setReservationDone}>
+                <input type="hidden" name="id" value={booking.id} />
+                <input type="hidden" name="done" value="1" />
+                <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`}>
+                  Done
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Add a booking */
+
+/** What a client's request form asks for (the days, name, phone, address, notes, poses), filled in by the studio. Saved accepted, so it is on the agenda at once. */
+function AddBookingForm({ defaultDate, onClose, onAdded }: { defaultDate: string; onClose: () => void; onAdded: (date: string) => void }) {
+  const [result, action, pending] = useActionState(addBookingAction, null);
+  // Kept in state, so the form can say which month to show once the booking is saved (the form is reset by then).
+  const [from, setFrom] = useState(defaultDate);
+  const added = useEffectEvent(() => onAdded(from));
+
   useEffect(() => {
-    if (result?.ok) finish();
+    if (result?.ok) added();
   }, [result]);
 
   return (
-    // Sent through a transition rather than `action={…}`: React empties a form after its action runs, which
-    // would wipe the fields whenever the server turns the entry down.
-    <form
-      className={styles.form}
-      onSubmit={(submitEvent) => {
-        submitEvent.preventDefault();
-        const data = new FormData(submitEvent.currentTarget);
-        startTransition(() => action(data));
-      }}
-    >
-      {event && <input type="hidden" name="id" value={event.id} />}
-
-      <div className={styles.field}>
-        <label htmlFor="event-title" className="mono eyebrow">
-          Title
-        </label>
-        <input id="event-title" name="title" className={styles.control} maxLength={120} defaultValue={event?.title ?? ""} required autoComplete="off" placeholder="Wedding shoot, Hammamet" />
-      </div>
-
+    <form className={styles.form} action={action}>
       <div className={styles.row}>
         <div className={styles.field}>
-          <label htmlFor="event-kind" className="mono eyebrow">
-            Type
-          </label>
-          <select id="event-kind" name="kind" className={styles.control} defaultValue={event?.kind ?? "shoot"}>
-            {EVENT_KINDS.map((kind) => (
-              <option key={kind.id} value={kind.id}>
-                {kind.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="event-date" className="mono eyebrow">
+          <label htmlFor="booking-from" className="mono eyebrow">
             Date
           </label>
-          <input id="event-date" name="date" type="date" className={styles.control} value={date} onChange={(changed) => setDate(changed.target.value)} required />
-        </div>
-      </div>
-
-      <div className={local.timeRow}>
-        <div className={styles.field}>
-          <label htmlFor="event-start" className="mono eyebrow">
-            Starts
-          </label>
-          <input id="event-start" name="start" type="time" className={styles.control} defaultValue={event?.start || "09:00"} disabled={allDay} required={!allDay} />
+          <input id="booking-from" name="from" type="date" className={styles.control} required value={from} onChange={(event) => setFrom(event.target.value)} />
         </div>
         <div className={styles.field}>
-          <label htmlFor="event-end" className="mono eyebrow">
-            Ends <span style={{ textTransform: "none", opacity: 0.7 }}>(optional)</span>
+          <label htmlFor="booking-to" className="mono eyebrow">
+            Last day (optional)
           </label>
-          <input id="event-end" name="end" type="time" className={styles.control} defaultValue={event?.end ?? ""} disabled={allDay} />
+          <input id="booking-to" name="to" type="date" className={styles.control} min={from} />
         </div>
-        <label className={local.check}>
-          <input type="checkbox" name="allDay" checked={allDay} onChange={(changed) => setAllDay(changed.target.checked)} />
-          <span>All day</span>
-        </label>
       </div>
 
       <div className={styles.row}>
         <div className={styles.field}>
-          <label htmlFor="event-client" className="mono eyebrow">
-            Client <span style={{ textTransform: "none", opacity: 0.7 }}>(optional)</span>
+          <label htmlFor="booking-name" className="mono eyebrow">
+            Name
           </label>
-          <select id="event-client" name="clientId" className={styles.control} defaultValue={event?.clientId ?? ""}>
-            <option value="">No client</option>
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-                {client.company ? ` · ${client.company}` : ""}
-              </option>
-            ))}
-          </select>
+          <input id="booking-name" name="name" className={styles.control} maxLength={120} required autoComplete="off" autoFocus />
         </div>
         <div className={styles.field}>
-          <label htmlFor="event-place" className="mono eyebrow">
-            Place <span style={{ textTransform: "none", opacity: 0.7 }}>(optional)</span>
+          <label htmlFor="booking-phone" className="mono eyebrow">
+            Phone
           </label>
-          <input id="event-place" name="place" className={styles.control} maxLength={120} defaultValue={event?.place ?? ""} autoComplete="off" />
+          <input id="booking-phone" name="phone" type="tel" className={styles.control} maxLength={30} required autoComplete="off" />
         </div>
       </div>
 
       <div className={styles.field}>
-        <label htmlFor="event-notes" className="mono eyebrow">
-          Notes <span style={{ textTransform: "none", opacity: 0.7 }}>(optional)</span>
+        <label htmlFor="booking-address" className="mono eyebrow">
+          Address
         </label>
-        <textarea id="event-notes" name="notes" className={`${styles.control} ${styles.textarea}`} maxLength={1000} defaultValue={event?.notes ?? ""} />
+        <input id="booking-address" name="address" className={styles.control} maxLength={200} required autoComplete="off" />
       </div>
 
-      {event && (
-        <label className={local.check}>
-          <input type="checkbox" name="done" defaultChecked={event.done} />
-          <span>Done</span>
+      <div className={styles.field}>
+        <label htmlFor="booking-notes" className="mono eyebrow">
+          Notes (optional)
         </label>
-      )}
+        <textarea id="booking-notes" name="notes" className={`${styles.control} ${styles.textarea}`} maxLength={2000} />
+      </div>
+
+      <fieldset className={`${styles.field} ${local.poseField}`}>
+        <legend className="mono eyebrow">Poses (optional)</legend>
+        <div className={local.poseGrid}>
+          {POSES.map((pose) => (
+            <label key={pose.id} className={local.poseOption}>
+              <input type="checkbox" name="poses" value={pose.id} className={local.poseCheck} />
+              <span className={local.poseArt}>
+                <Image src={poseSrc(pose.id)} alt="" fill sizes="64px" className={local.poseImage} />
+              </span>
+              <span className={local.poseName}>{pose.title}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>
@@ -510,7 +639,7 @@ function EventForm({
           Cancel
         </button>
         <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending}>
-          {pending ? "Saving…" : event ? "Save changes" : "Add to schedule"}
+          {pending ? "Adding…" : "Add to the agenda"}
         </button>
       </div>
     </form>

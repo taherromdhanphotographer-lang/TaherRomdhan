@@ -106,18 +106,17 @@
   gap: 8px;
   padding: 18px 20px;
   border: 1px dashed var(--sand-deep);
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--ivory-soft);
   min-width: 0;
 }
 
 .code {
   display: block;
-  font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-weight: 600;
   font-size: clamp(22px, 7vw, 32px);
   line-height: 1.2;
-  letter-spacing: 0.08em;
   color: var(--ink);
   overflow-wrap: anywhere;
   /* One click selects the whole code. */

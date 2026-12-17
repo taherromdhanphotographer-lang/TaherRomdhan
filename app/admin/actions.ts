@@ -1,24 +1,22 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { parseISO } from "@/lib/availability";
+import { MAX_BOOKING_DAYS, formatShortDates, parseISO, rangeDays } from "@/lib/availability";
 import { requireAdmin } from "@/lib/auth";
-import { COLLABORATIONS_TAG, storedCollaborations } from "@/lib/collaborations";
-import { COLLAB_CATEGORIES, PHOTO_LIBRARY, VIDEO_LIBRARY, type CollabCategory } from "@/lib/content";
+import { COLLABORATIONS_TAG, storedCollabCategories, storedCollaborations } from "@/lib/collaborations";
+import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
 import {
-  COLLAB_STATUSES,
-  EVENT_KIND_IDS,
   RESERVATION_STATUSES,
   STAGE_IDS,
   WORK_CATEGORIES,
   mediaCount,
-  type EventKind,
   type StageId,
   type WorkCategory,
   type WorkRecord,
 } from "@/lib/dashboard";
-import { mutateDb, newId, updateReservationStatus } from "@/lib/db";
-import { isValidEmail } from "@/lib/booking";
+import { addReservation, mutateDb, newId, readDb, updateReservationStatus } from "@/lib/db";
+import { poseById } from "@/lib/poses";
+import { isValidAddress, isValidEmail, isValidPhone } from "@/lib/booking";
 import { generateAccessCode, hashSecret, normalizeCode } from "@/lib/secrets";
 
 /**
@@ -54,18 +52,6 @@ export async function setReservationStatus(formData: FormData) {
   // Confirming takes a place on each of the request's days, and is refused when a day is already full
   // (two confirmed reservations). The request then stays as it was, and the refreshed board says why.
   await updateReservationStatus(id, status);
-  refresh();
-}
-
-export async function setCollabStatus(formData: FormData) {
-  await requireAdmin();
-  const id = field(formData, "id");
-  const status = oneOf(field(formData, "status"), COLLAB_STATUSES);
-  if (!status) return;
-  await mutateDb((db) => {
-    const item = db.collabs.find((candidate) => candidate.id === id);
-    if (item) item.status = status;
-  });
   refresh();
 }
 
@@ -219,9 +205,9 @@ export async function deleteWorkAction(formData: FormData) {
 
 /* ------------------------------------------------------- Collaborations */
 
-const COLLAB_CATEGORY_LIST = COLLAB_CATEGORIES.filter((name) => name !== "All") as Exclude<CollabCategory, "All">[];
 const PHOTO_BY_SRC = new Map(PHOTO_LIBRARY.map((photo) => [photo.src, photo]));
 const MAX_COLLAB_PHOTOS = 12;
+const MAX_COLLAB_VIDEOS = 4;
 
 /** "Jardin de Soie" becomes "jardin-de-soie". */
 const slugify = (value: string) =>
@@ -244,25 +230,33 @@ export async function saveCollaborationAction(_previous: FormResult, formData: F
   const id = field(formData, "id");
   const title = field(formData, "title");
   const partner = field(formData, "partner");
-  const category = oneOf(field(formData, "category"), COLLAB_CATEGORY_LIST);
+  const category = field(formData, "category");
   const year = field(formData, "year");
   const summary = field(formData, "summary");
   const sources = [...new Set(formData.getAll("photos").map(String))];
+  const filmSources = [...new Set(formData.getAll("videos").map(String))];
 
   if (!title || title.length > 80) return { ok: false, error: "Give the collaboration a title (80 characters at most)." };
   if (!partner || partner.length > 80) return { ok: false, error: "Who was it made with? (80 characters at most)" };
-  if (!category) return { ok: false, error: "Choose a category." };
+  const stored = await readDb();
+  if (!category || !storedCollabCategories(stored).includes(category)) return { ok: false, error: "Choose a category from the list." };
   if (!/^\d{4}$/.test(year)) return { ok: false, error: "Enter the year as four digits, for example 2026." };
   if (!summary || summary.length > 220) return { ok: false, error: "Add a short description (220 characters at most)." };
   if (sources.length === 0) return { ok: false, error: "Choose at least one photograph. The first one is the cover." };
-  if (sources.length > MAX_COLLAB_PHOTOS || sources.some((src) => !PHOTO_BY_SRC.has(src))) {
+  // A photograph is one from the library, or one the studio uploaded; a film is one it uploaded.
+  const uploaded = stored.uploads ?? [];
+  const uploadedImages = new Set(uploaded.filter((upload) => upload.kind === "image").map((upload) => upload.src));
+  const uploadedFilms = new Set(uploaded.filter((upload) => upload.kind === "video").map((upload) => upload.src));
+  if (sources.length > MAX_COLLAB_PHOTOS || sources.some((src) => !PHOTO_BY_SRC.has(src) && !uploadedImages.has(src))) {
     return { ok: false, error: "One of the selected photographs is not available." };
   }
+  if (filmSources.length > MAX_COLLAB_VIDEOS || filmSources.some((src) => !uploadedFilms.has(src))) {
+    return { ok: false, error: `Choose up to ${MAX_COLLAB_VIDEOS} films, from the files you uploaded.` };
+  }
 
-  const images = sources.map((src) => {
-    const photo = PHOTO_BY_SRC.get(src)!;
-    return { src: photo.src, alt: photo.alt };
-  });
+  // A photograph from the library has its own description. One that was uploaded has none, so the collaboration describes it.
+  const images = sources.map((src, index) => ({ src, alt: PHOTO_BY_SRC.get(src)?.alt ?? `${title} with ${partner}, photograph ${index + 1}` }));
+  const videos = filmSources.map((src, index) => ({ src, title: `${title} with ${partner}, film${filmSources.length > 1 ? ` ${index + 1}` : ""}` }));
 
   const outcome = await mutateDb((db) => {
     // The first change turns the starting list into the studio's own.
@@ -270,7 +264,7 @@ export async function saveCollaborationAction(_previous: FormResult, formData: F
     if (id) {
       const entry = list.find((candidate) => candidate.slug === id);
       if (!entry) return "missing" as const;
-      Object.assign(entry, { title, partner, category, year, summary, src: images[0].src, alt: images[0].alt, images });
+      Object.assign(entry, { title, partner, category, year, summary, src: images[0].src, alt: images[0].alt, images, videos });
     } else {
       const base = slugify(title);
       let slug = base;
@@ -291,6 +285,7 @@ export async function saveCollaborationAction(_previous: FormResult, formData: F
         src: images[0].src,
         alt: images[0].alt,
         images,
+        videos,
       });
     }
     return "ok" as const;
@@ -325,65 +320,142 @@ export async function moveCollaborationAction(formData: FormData) {
   collaborationsChanged();
 }
 
-/* ------------------------------------------------------------- Schedule */
+/* ------------------------------------------------------ Collab categories */
 
-const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_COLLAB_CATEGORIES = 12;
+const MAX_CATEGORY_NAME = 24;
 
-export async function saveEventAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
+/**
+ * The studio's list of collaboration categories: add one, rename one (the collaborations in it follow), or delete one
+ * that no collaboration is in. One action for the three buttons of the dialog; `intent` says which was pressed. The
+ * "All" filter is not a category and cannot be added.
+ */
+export async function manageCollabCategoryAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
   await requireAdmin();
-  const id = field(formData, "id");
-  const title = field(formData, "title");
-  const kind = oneOf(field(formData, "kind"), EVENT_KIND_IDS as readonly EventKind[]);
-  const date = field(formData, "date");
-  const allDay = field(formData, "allDay") === "on";
-  const start = allDay ? "" : field(formData, "start");
-  const end = allDay ? "" : field(formData, "end");
-  const clientId = field(formData, "clientId");
-  const place = field(formData, "place");
-  const notes = field(formData, "notes");
-  const done = field(formData, "done") === "on";
+  const intent = field(formData, "intent");
+  const from = field(formData, "from");
+  // Spaces inside the name are kept as one.
+  const to = field(formData, "to").replace(/\s+/g, " ");
 
-  if (!title || title.length > 120) return { ok: false, error: "Give it a title (120 characters at most)." };
-  if (!kind) return { ok: false, error: "Choose a type." };
-  if (!parseISO(date)) return { ok: false, error: "Choose a date." };
-  if (!allDay && !TIME_OF_DAY.test(start)) return { ok: false, error: "Choose a start time, or tick all day." };
-  if (end && (!TIME_OF_DAY.test(end) || end <= start)) return { ok: false, error: "The end time must come after the start time." };
-  if (place.length > 120) return { ok: false, error: "The place is too long (120 characters at most)." };
-  if (notes.length > 1000) return { ok: false, error: "The notes are too long (1,000 characters at most)." };
+  if (intent !== "delete") {
+    if (!to) return { ok: false, error: "Type a name for the category." };
+    if (to.length > MAX_CATEGORY_NAME) return { ok: false, error: `A category name can have ${MAX_CATEGORY_NAME} characters at most.` };
+    if (to.toLowerCase() === "all") return { ok: false, error: "“All” is the filter that shows everything. Choose another name." };
+  }
 
   const outcome = await mutateDb((db) => {
-    if (clientId && !db.clients.some((client) => client.id === clientId)) return "no-client" as const;
-    if (id) {
-      const event = db.events.find((candidate) => candidate.id === id);
-      if (!event) return "missing" as const;
-      Object.assign(event, { title, kind, date, start, end, clientId, place, notes, done });
-    } else {
-      db.events.push({ id: newId(), title, kind, date, start, end, clientId, place, notes, done: false, createdAt: new Date().toISOString() });
+    const list = (db.collabCategories ??= storedCollabCategories(db));
+    const taken = (name: string) => list.some((entry) => entry.toLowerCase() === name.toLowerCase());
+    // The first change turns the starting list into the studio's own.
+    const collaborations = (db.collaborations ??= storedCollaborations(db));
+
+    if (intent === "add") {
+      if (taken(to)) return "taken" as const;
+      if (list.length >= MAX_COLLAB_CATEGORIES) return "full" as const;
+      list.push(to);
+      return "added" as const;
     }
-    return "ok" as const;
+
+    const index = list.indexOf(from);
+    if (index === -1) return "missing" as const;
+
+    if (intent === "rename") {
+      if (to === from) return "same" as const;
+      // Only its capitals may change ("brands" to "Brands"): that is not a second category.
+      if (to.toLowerCase() !== from.toLowerCase() && taken(to)) return "taken" as const;
+      list[index] = to;
+      for (const entry of collaborations) if (entry.category === from) entry.category = to;
+      return "renamed" as const;
+    }
+
+    if (intent === "delete") {
+      if (list.length === 1) return "last" as const;
+      const inside = collaborations.filter((entry) => entry.category === from).length;
+      if (inside > 0) return { inside };
+      list.splice(index, 1);
+      return "deleted" as const;
+    }
+    return "missing" as const;
   });
 
-  if (outcome === "no-client") return { ok: false, error: "That client no longer exists." };
-  if (outcome === "missing") return { ok: false, error: "That entry no longer exists." };
-  refresh();
-  return { ok: true, message: id ? "Entry updated." : "Added to the schedule." };
+  if (typeof outcome === "object") {
+    const n = outcome.inside;
+    return { ok: false, error: `${n} ${n === 1 ? "collaboration is" : "collaborations are"} in “${from}”. Move ${n === 1 ? "it" : "them"} to another category first, then delete it.` };
+  }
+  switch (outcome) {
+    case "taken":
+      return { ok: false, error: `There is already a category called “${to}”.` };
+    case "full":
+      return { ok: false, error: `You can have ${MAX_COLLAB_CATEGORIES} categories at most.` };
+    case "missing":
+      return { ok: false, error: "That category no longer exists." };
+    case "last":
+      return { ok: false, error: "Keep at least one category: every collaboration needs one." };
+    case "same":
+      return { ok: true, message: "Nothing to change." };
+    case "added":
+      collaborationsChanged();
+      return { ok: true, message: `“${to}” added.` };
+    case "renamed":
+      collaborationsChanged();
+      return { ok: true, message: `Renamed to “${to}”.` };
+    case "deleted":
+      collaborationsChanged();
+      return { ok: true, message: `“${from}” deleted.` };
+  }
 }
 
-export async function deleteEventAction(formData: FormData) {
+/* ------------------------------------------------------------- Schedule */
+
+/**
+ * The studio adds a work date to the agenda itself: only what a client's request form asks for (the days, name,
+ * phone, address, notes and poses; see app/api/reservation/route.ts), saved already accepted. Unlike a visitor it
+ * may pick any day, but a day that already has two accepted bookings is refused, as it is when a request is accepted.
+ */
+export async function addBookingAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
   await requireAdmin();
-  const id = field(formData, "id");
-  await mutateDb((db) => {
-    db.events = db.events.filter((event) => event.id !== id);
-  });
+  const name = field(formData, "name");
+  const phone = field(formData, "phone");
+  const address = field(formData, "address");
+  const from = field(formData, "from");
+  const to = field(formData, "to") || from;
+  const notes = field(formData, "notes");
+  const poses = [...new Set(formData.getAll("poses").map(String))];
+
+  if (!name || name.length > 120) return { ok: false, error: "Enter the client's name (120 characters at most)." };
+  if (!isValidPhone(phone)) return { ok: false, error: "Enter a valid phone number." };
+  if (!isValidAddress(address)) return { ok: false, error: "Enter the address." };
+  if (!parseISO(from) || !parseISO(to)) return { ok: false, error: "Choose the date." };
+  if (to < from) return { ok: false, error: "The last day cannot come before the first." };
+  const dates = rangeDays({ from, to });
+  if (dates.length > MAX_BOOKING_DAYS) return { ok: false, error: `A booking covers ${MAX_BOOKING_DAYS} days at most.` };
+  if (notes.length > 2000) return { ok: false, error: "The notes are too long (2,000 characters at most)." };
+  if (poses.some((id) => !poseById(id))) return { ok: false, error: "One of the poses is not available any more." };
+
+  // Like a visitor's request, it has no session type and no time: the studio agrees those with the client.
+  const saved = await addReservation({ name, address, phone, sessionType: "", dates, timeSlot: "", poses, notes }, "confirmed");
+  if (!saved.ok) {
+    const list = formatShortDates(saved.dates);
+    return {
+      ok: false,
+      error:
+        saved.reason === "duplicate"
+          ? `This phone number already has a booking or request for ${list}.`
+          : `${list} already ${saved.dates.length === 1 ? "has" : "have"} two accepted bookings. Choose another date.`,
+    };
+  }
   refresh();
+  return { ok: true, message: "Added to the agenda." };
 }
 
-export async function toggleEventDoneAction(formData: FormData) {
+/** Marks an accepted booking as done (or takes it back). Canceling one is `setReservationStatus` with "canceled". */
+export async function setReservationDone(formData: FormData) {
   await requireAdmin();
   const id = field(formData, "id");
+  const done = field(formData, "done") === "1";
   await mutateDb((db) => {
-    const event = db.events.find((candidate) => candidate.id === id);
-    if (event) event.done = !event.done;
+    const item = db.reservations.find((candidate) => candidate.id === id);
+    if (item && item.status === "confirmed") item.done = done;
   });
   refresh();
 }

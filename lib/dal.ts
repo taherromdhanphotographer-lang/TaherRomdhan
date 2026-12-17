@@ -1,22 +1,19 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { requireAdmin, requireClient } from "./auth";
-import { formatHour, resolveTime, utcISO } from "./availability";
-import { storedCollaborations, withNumbers } from "./collaborations";
+import { isOnAgenda, toScheduleBooking } from "./agenda";
+import { utcISO } from "./availability";
+import { storedCollabCategories, storedCollaborations, withNumbers } from "./collaborations";
 import { PHOTO_LIBRARY, VIDEO_LIBRARY, type Collaboration } from "./content";
 import { storedGallery } from "./gallery";
 import { numberGallery, type NumberedCategory } from "./gallery-model";
 import {
-  EVENT_KINDS,
   countBookedDays,
-  reservationDates,
   toClient,
   type Client,
-  type CollabRecord,
-  type Db,
   type MediaItem,
   type ReservationRecord,
-  type ScheduleEvent,
+  type UploadRecord,
   type WorkRecord,
 } from "./dashboard";
 import { readDb } from "./db";
@@ -31,76 +28,11 @@ import { readDb } from "./db";
 
 export type WorkWithClient = WorkRecord & { clientName: string; clientCompany: string };
 
-export async function getAdminOverview() {
-  await requireAdmin();
-  const db = await readDb();
-
-  const works = db.works.map((work) => withClient(work, db.clients));
-  const inProgress = works.filter((work) => work.stage !== "delivered");
-
-  return {
-    now: Date.now(),
-    counts: {
-      newReservations: db.reservations.filter((item) => item.status === "new").length,
-      newCollabs: db.collabs.filter((item) => item.status === "new").length,
-      clients: db.clients.length,
-      inProgress: inProgress.length,
-      delivered: works.length - inProgress.length,
-      photos: works.reduce((total, work) => total + work.photos.length, 0),
-    },
-    // Everything waiting for an answer, newest first.
-    waiting: [
-      ...db.reservations.filter((item) => item.status === "new").map((item) => ({ kind: "reservation" as const, item })),
-      ...db.collabs.filter((item) => item.status === "new").map((item) => ({ kind: "collaboration" as const, item })),
-    ].sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt)),
-    inProgress,
-    upcoming: upcomingItems(db).slice(0, 5),
-  };
-}
-
-/** The next things on the schedule, from today on: the studio's own entries that are not done, and confirmed bookings. */
-function upcomingItems(db: Db) {
-  const today = utcISO(new Date());
-  const kindLabel = (id: string) => EVENT_KINDS.find((kind) => kind.id === id)?.label ?? id;
-
-  return [
-    ...db.events
-      .filter((event) => !event.done && event.date >= today)
-      .map((event) => ({
-        key: `event-${event.id}`,
-        date: event.date,
-        start: event.start,
-        time: event.start || "All day",
-        title: event.title,
-        meta: [kindLabel(event.kind), db.clients.find((client) => client.id === event.clientId)?.name, event.place].filter(Boolean).join(" · "),
-      })),
-    // A reservation can be for several days: it is on the schedule once for each of them.
-    ...db.reservations
-      .filter((item) => item.status === "confirmed")
-      .flatMap((item) => {
-        const hours = resolveTime(item.timeSlot);
-        return reservationDates(item)
-          .filter((date) => date >= today)
-          .map((date) => ({
-            key: `booking-${item.id}-${date}`,
-            date,
-            start: hours ? formatHour(hours.from) : "",
-            // Visitors choose only the days: the time is agreed with them afterwards.
-            time: hours ? formatHour(hours.from) : "Time to agree",
-            title: item.name,
-            meta: "Booking · Confirmed reservation",
-          }));
-      }),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-}
-
-/** Both kinds of request, plus the time they were read, so "3 hours ago" labels agree on server and client. */
+/** The booking requests, plus the time they were read, so "3 hours ago" labels agree on server and client. */
 export async function getRequests(): Promise<{
   reservations: ReservationRecord[];
   /** How many confirmed reservations take each day (each day takes two), to judge a request against. */
   taken: Record<string, number>;
-  collabs: CollabRecord[];
-  collaborations: { slug: string; title: string }[];
   now: number;
 }> {
   await requireAdmin();
@@ -108,17 +40,17 @@ export async function getRequests(): Promise<{
   return {
     reservations: db.reservations,
     taken: countBookedDays(db.reservations),
-    collabs: db.collabs,
-    // To name the collaboration a request was inspired by.
-    collaborations: storedCollaborations(db).map(({ slug, title }) => ({ slug, title })),
     now: Date.now(),
   };
 }
 
-/** The collaborations on the public site, in order, for the studio to edit. */
-export async function listAdminCollaborations(): Promise<Collaboration[]> {
+/** What the studio's Collaborations page works with: the collaborations in order, their categories, and the files uploaded so far. */
+export type CollabAdminData = { collaborations: Collaboration[]; categories: string[]; uploads: UploadRecord[] };
+
+export async function getCollabAdminData(): Promise<CollabAdminData> {
   await requireAdmin();
-  return withNumbers(storedCollaborations(await readDb()));
+  const db = await readDb();
+  return { collaborations: withNumbers(storedCollaborations(db)), categories: storedCollabCategories(db), uploads: db.uploads ?? [] };
 }
 
 /** The gallery's categories, with their projects and each project's photographs, in order, for the studio to edit. */
@@ -127,16 +59,33 @@ export async function listAdminGallery(): Promise<NumberedCategory[]> {
   return numberGallery(storedGallery(await readDb()));
 }
 
-/** Everything the schedule shows: the studio's own entries, plus the bookings and sessions that already exist elsewhere. */
+/** An accepted booking, with everything the agenda shows about it. */
+export type ScheduleBooking = {
+  id: string;
+  name: string;
+  phone: string;
+  /** Only on reservations made before the form asked for a phone number and an address. */
+  email: string;
+  address: string;
+  sessionType: string;
+  /** Every day of the booking, earliest first (a visitor can ask for several days at once). */
+  dates: string[];
+  timeSlot: string;
+  notes: string;
+  /** The ids of the poses the client picked (see lib/poses.ts). */
+  poses: string[];
+  /** Where it stands: still to do, done, or canceled. */
+  state: "booked" | "done" | "canceled";
+  /** When it was accepted, and when it was canceled (ISO times, or "" when not known): which of two came later. */
+  acceptedAt: string;
+  canceledAt: string;
+};
+
+/** What the agenda shows: the bookings the studio has accepted, including the ones it later canceled. */
 export type ScheduleData = {
   /** Today's date (UTC), so the calendar can open on it. */
   today: string;
-  events: ScheduleEvent[];
-  /** Reservations the studio has confirmed. */
-  bookings: { id: string; name: string; date: string; start: string; end: string }[];
-  /** Client works that are not delivered yet, on the day of their session. */
-  sessions: { id: string; title: string; client: string; date: string; stage: string }[];
-  clients: Client[];
+  bookings: ScheduleBooking[];
 };
 
 export async function getSchedule(): Promise<ScheduleData> {
@@ -145,30 +94,7 @@ export async function getSchedule(): Promise<ScheduleData> {
 
   return {
     today: utcISO(new Date()),
-    events: db.events,
-    // One entry per day of a confirmed reservation (it can be for several days).
-    bookings: db.reservations
-      .filter((item) => item.status === "confirmed")
-      .flatMap((item) => {
-        const hours = resolveTime(item.timeSlot);
-        return reservationDates(item).map((date) => ({
-          id: item.id,
-          name: item.name,
-          date,
-          start: hours ? formatHour(hours.from) : "",
-          end: hours ? formatHour(hours.to) : "",
-        }));
-      }),
-    sessions: db.works
-      .filter((work) => work.stage !== "delivered")
-      .map((work) => ({
-        id: work.id,
-        title: work.title,
-        client: db.clients.find((client) => client.id === work.clientId)?.name ?? "",
-        date: work.shotOn,
-        stage: work.stage,
-      })),
-    clients: db.clients.map(toClient),
+    bookings: db.reservations.filter(isOnAgenda).map(toScheduleBooking),
   };
 }
 

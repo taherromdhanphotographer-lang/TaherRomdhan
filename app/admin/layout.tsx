@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 };
 
 const NAV: NavItem[] = [
-  { label: "Overview", href: "/admin", icon: "overview" },
   { label: "Requests", href: "/admin/requests", icon: "requests", prefix: true },
   { label: "Schedule", href: "/admin/schedule", icon: "schedule", prefix: true },
   { label: "Clients", href: "/admin/clients", icon: "clients", prefix: true },

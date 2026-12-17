@@ -86,8 +86,14 @@ export type MediaItem = {
 /** Everything the studio has put in a work's gallery: photographs and videos. */
 export const mediaCount = (work: Pick<WorkRecord, "photos" | "videos">) => work.photos.length + (work.videos?.length ?? 0);
 
-export type ReservationStatus = "new" | "confirmed" | "declined" | "archived";
-export const RESERVATION_STATUSES: readonly ReservationStatus[] = ["new", "confirmed", "declined", "archived"];
+/**
+ * new        waiting for the studio's answer
+ * confirmed  accepted: it is on the agenda
+ * declined   rejected, never accepted
+ * canceled   accepted, then called off: it stays on the agenda, marked as canceled, and its days are free again
+ */
+export type ReservationStatus = "new" | "confirmed" | "declined" | "canceled" | "archived";
+export const RESERVATION_STATUSES: readonly ReservationStatus[] = ["new", "confirmed", "declined", "canceled", "archived"];
 
 export type ReservationRecord = {
   id: string;
@@ -107,8 +113,19 @@ export type ReservationRecord = {
    */
   dates?: string[];
   timeSlot: string;
+  /**
+   * The ids of the poses the client picked in the last step of the booking (see lib/poses.ts), in the
+   * order they were picked. Missing in reservations made before that step existed.
+   */
+  poses?: string[];
   notes: string;
   status: ReservationStatus;
+  /** The studio marked the session as done. Only a confirmed reservation can be done. */
+  done?: boolean;
+  /** When the studio last accepted it (ISO time). Missing on bookings accepted before this was recorded. */
+  acceptedAt?: string;
+  /** When the studio canceled it (ISO time). A canceled booking's date can go to another booking: see the agenda. */
+  canceledAt?: string;
   createdAt: string;
 };
 
@@ -128,7 +145,7 @@ export function clientKey(item: Pick<ReservationRecord, "phone" | "email">): str
 /**
  * Only a reservation the studio has approved (confirmed) takes one of a day's two places. A new
  * request that has not been approved yet does not count, so it never makes a day read "1/2", and a
- * declined or archived one does not either.
+ * declined, canceled or archived one does not either.
  */
 export const COUNTED_STATUSES: readonly ReservationStatus[] = ["confirmed"];
 
@@ -174,6 +191,19 @@ export type CollabRecord = {
 
 /** A collaboration as the studio stores it: the number on the page comes from its position in the list. */
 export type StoredCollaboration = Omit<Collaboration, "number">;
+
+/** A photograph or film the studio uploaded from its own computer. The file is in the uploads folder (lib/uploads.ts). */
+export type UploadRecord = {
+  id: string;
+  /** Where it is served from, e.g. "/media/<id>.jpg". */
+  src: string;
+  kind: "image" | "video";
+  /** The file's own name, as it was on the studio's computer. */
+  name: string;
+  /** Its size in bytes. */
+  size: number;
+  createdAt: string;
+};
 
 /* -------------------------------------------------------------- Gallery */
 
@@ -230,6 +260,13 @@ export type Db = {
    * starting list in lib/content.ts is used until then (see lib/collaborations.ts).
    */
   collaborations?: StoredCollaboration[];
+  /**
+   * The categories of the collaborations (without "All"), in the order they are shown. Missing until the studio first
+   * edits them: the starting ones in lib/content.ts are used until then (see lib/collaborations.ts).
+   */
+  collabCategories?: string[];
+  /** Every photograph and film uploaded from the studio's computer, newest first. Missing until the first upload. */
+  uploads?: UploadRecord[];
   /**
    * The "Selected Photographs" gallery: categories, each with its projects, each with its
    * photographs, all in order. Missing until the studio first edits it: the starting set in

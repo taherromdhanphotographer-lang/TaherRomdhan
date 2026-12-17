@@ -1,18 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { setCollabStatus, setReservationStatus } from "@/app/admin/actions";
+import { useState, type ReactNode } from "react";
+import Image from "next/image";
+import { setReservationStatus } from "@/app/admin/actions";
 import { DAY_CAPACITY, describeDays, describeTime, formatShortDate } from "@/lib/availability";
-import { COLLAB_TIMEFRAMES, COLLAB_TYPES, SESSION_TYPES } from "@/lib/content";
-import {
-  formatLongDate,
-  reservationDates,
-  timeAgo,
-  type CollabRecord,
-  type CollabStatus,
-  type ReservationRecord,
-  type ReservationStatus,
-} from "@/lib/dashboard";
+import { SESSION_TYPES } from "@/lib/content";
+import { formatLongDate, reservationDates, timeAgo, type ReservationRecord, type ReservationStatus } from "@/lib/dashboard";
+import { posesOf, poseSrc } from "@/lib/poses";
+import DashDialog from "./DashDialog";
+import Pager from "./Pager";
 import styles from "./Dash.module.css";
 import board from "./RequestsBoard.module.css";
 
@@ -20,66 +16,95 @@ type Props = {
   reservations: ReservationRecord[];
   /** How many confirmed reservations take each day. Each day takes two. */
   taken: Record<string, number>;
-  collabs: CollabRecord[];
-  /** The collaborations on the site, to name the one a request was inspired by. */
-  collaborations: { slug: string; title: string }[];
   now: number;
 };
 
-type Kind = "reservations" | "collaborations";
-type Filter = "all" | "open" | "done";
+type Filter = "all" | "accepted" | "rejected";
+
+/** How many requests a page of the list holds. */
+const PAGE_SIZE = 8;
 
 const labelOf = (list: readonly { value: string; label: string }[], value: string) =>
   list.find((entry) => entry.value === value)?.label ?? value;
 
-const TONE: Record<ReservationStatus | CollabStatus, string> = {
+/** What the studio calls each answer. (In the data an accepted request is "confirmed" and a rejected one "declined".) */
+const STATUS_LABEL: Record<ReservationStatus, string> = {
+  new: "Waiting",
+  confirmed: "Accepted",
+  declined: "Rejected",
+  canceled: "Canceled",
+  archived: "Archived",
+};
+
+const TONE: Record<ReservationStatus, string> = {
   new: "new",
   confirmed: "good",
-  replied: "good",
   declined: "bad",
+  canceled: "bad",
   archived: "muted",
 };
 
-/** "Open" is what still needs an answer: new requests. Everything else has been dealt with. */
-const isOpen = (status: string) => status === "new";
+const FILTERS: { value: Filter; label: string; matches: (status: ReservationStatus) => boolean }[] = [
+  { value: "all", label: "All", matches: () => true },
+  { value: "accepted", label: "Accepted", matches: (status) => status === "confirmed" },
+  { value: "rejected", label: "Rejected", matches: (status) => status === "declined" },
+];
 
-export default function RequestsBoard({ reservations, taken, collabs, collaborations, now }: Props) {
-  const [kind, setKind] = useState<Kind>("reservations");
-  const [filter, setFilter] = useState<Filter>("open");
+/**
+ * The list orders itself: what still needs an answer comes first, then everything answered, each group with
+ * the newest request at the top.
+ */
+function ordered(reservations: ReservationRecord[]) {
+  const waitingFirst = (item: ReservationRecord) => (item.status === "new" ? 0 : 1);
+  return [...reservations].sort((a, b) => waitingFirst(a) - waitingFirst(b) || b.createdAt.localeCompare(a.createdAt));
+}
 
-  const all = kind === "reservations" ? reservations : collabs;
-  const shown = all.filter((item) => filter === "all" || (filter === "open") === isOpen(item.status));
-  const openCount = (items: { status: string }[]) => items.filter((item) => isOpen(item.status)).length;
+/** The days of a request that already have their two accepted bookings: it cannot be accepted into them. */
+const fullDaysOf = (item: ReservationRecord, taken: Record<string, number>) =>
+  item.status === "confirmed" ? [] : reservationDates(item).filter((day) => (taken[day] ?? 0) >= DAY_CAPACITY);
+
+const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+export default function RequestsBoard({ reservations, taken, now }: Props) {
+  const [filter, setFilter] = useState<Filter>("all");
+  // The page of the list, counted from 1. It starts over when the filter changes.
+  const [pageNumber, setPageNumber] = useState(1);
+  // The request whose details are shown. Closing keeps its id, so the dialog still has its content while it fades out.
+  const [detail, setDetail] = useState<{ id: string; open: boolean } | null>(null);
+
+  const sorted = ordered(reservations);
+  const current = FILTERS.find((entry) => entry.value === filter) ?? FILTERS[0];
+  const shown = sorted.filter((item) => current.matches(item.status));
+  // Answering or deleting requests can leave fewer pages than the one being shown: stay on the last one.
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const page = Math.min(pageNumber, pageCount);
+  const first = (page - 1) * PAGE_SIZE;
+  const onPage = shown.slice(first, first + PAGE_SIZE);
+  const waiting = reservations.filter((item) => item.status === "new").length;
+  const selected = detail ? reservations.find((item) => item.id === detail.id) : undefined;
+  const close = () => setDetail((open) => (open ? { ...open, open: false } : null));
 
   return (
     <div className={styles.page}>
       <header className={styles.pageHead}>
         <div className={styles.headText}>
-          <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Requests</h1>
-          <p className={styles.sub}>Reservations and collaboration proposals sent from the website.</p>
+          <p className={styles.sub}>
+            Booking requests from the website.{waiting > 0 ? ` ${waiting} waiting for an answer.` : " Every request has been answered."}
+          </p>
         </div>
       </header>
 
       <div className={styles.toolbar}>
-        <div className={styles.chips} role="group" aria-label="Type of request">
-          <button type="button" className={styles.chip} aria-pressed={kind === "reservations"} onClick={() => setKind("reservations")}>
-            Reservations <span className={styles.chipCount}>{openCount(reservations)} new</span>
-          </button>
-          <button type="button" className={styles.chip} aria-pressed={kind === "collaborations"} onClick={() => setKind("collaborations")}>
-            Collaborations <span className={styles.chipCount}>{openCount(collabs)} new</span>
-          </button>
-        </div>
         <div className={styles.chips} role="group" aria-label="Show">
-          {(
-            [
-              ["open", "New"],
-              ["done", "Handled"],
-              ["all", "All"],
-            ] as const
-          ).map(([value, text]) => (
-            <button key={value} type="button" className={styles.chip} aria-pressed={filter === value} onClick={() => setFilter(value)}>
-              {text}
+          {FILTERS.map((entry) => (
+            <button key={entry.value} type="button" className={styles.chip} aria-pressed={filter === entry.value} onClick={() => {
+                setFilter(entry.value);
+                setPageNumber(1);
+              }}
+            >
+              {entry.label}
+              <span className={styles.chipCount}>{reservations.filter((item) => entry.matches(item.status)).length}</span>
             </button>
           ))}
         </div>
@@ -87,87 +112,129 @@ export default function RequestsBoard({ reservations, taken, collabs, collaborat
 
       {shown.length === 0 ? (
         <div className={`${styles.card} ${styles.empty}`}>
-          <p className={styles.emptyTitle}>{filter === "open" ? "Nothing new" : "Nothing here"}</p>
-          <p className={styles.emptyText}>
-            {filter === "open"
-              ? `You have answered every ${kind === "reservations" ? "reservation" : "collaboration request"}.`
-              : "Requests will appear here as they arrive."}
-          </p>
+          <p className={styles.emptyTitle}>Nothing here</p>
+          <p className={styles.emptyText}>{filter === "all" ? "Booking requests will appear here as they arrive." : `No ${current.label.toLowerCase()} requests yet.`}</p>
         </div>
       ) : (
-        <ul className={board.list}>
-          {kind === "reservations"
-            ? (shown as ReservationRecord[]).map((item) => <ReservationCard key={item.id} item={item} taken={taken} now={now} />)
-            : (shown as CollabRecord[]).map((item) => <CollabCard key={item.id} item={item} collaborations={collaborations} now={now} />)}
+        <ul className={`${styles.card} ${board.list}`}>
+          {onPage.map((item) => (
+            <RequestRow key={item.id} item={item} taken={taken} onOpen={() => setDetail({ id: item.id, open: true })} />
+          ))}
         </ul>
       )}
+
+      <Pager page={page} pageCount={pageCount} from={first} count={onPage.length} total={shown.length} label="Pages of requests" onPage={setPageNumber} />
+
+      <DashDialog
+        open={Boolean(detail?.open && selected)}
+        onClose={close}
+        title={selected?.name ?? "Request"}
+        description={selected ? `Received ${timeAgo(selected.createdAt, now)}.` : undefined}
+      >
+        {selected && <RequestDetails item={selected} taken={taken} onAnswered={close} />}
+      </DashDialog>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ Cards */
+/* ------------------------------------------------------------------- List */
 
-/** How to reach the person: a link that calls or writes to them. */
-type Contact = { href: string; label: string };
+/**
+ * One request: its name and what it is for. A request that still waits has the two answers on its row; one that
+ * has been answered says how. The Details button opens everything about it.
+ */
+function RequestRow({ item, taken, onOpen }: { item: ReservationRecord; taken: Record<string, number>; onOpen: () => void }) {
+  const summary = [
+    item.sessionType && labelOf(SESSION_TYPES, item.sessionType),
+    describeDays(reservationDates(item), formatShortDate),
+    describeTime(item.timeSlot),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
-
-function CardHead({ name, contact, status, createdAt, now }: { name: string; contact: Contact | null; status: keyof typeof TONE; createdAt: string; now: number }) {
   return (
-    <div className={board.head}>
-      <span className={styles.avatar} aria-hidden="true">
-        {name.slice(0, 1).toUpperCase()}
-      </span>
-      <div className={board.who}>
-        <h2 className={board.name}>{name}</h2>
-        {contact && (
-          <a href={contact.href} className={board.email}>
-            {contact.label}
-          </a>
+    <li className={board.row}>
+      <div className={board.text}>
+        <span className={board.name}>{item.name}</span>
+        <span className={board.summary}>{summary}</span>
+      </div>
+      <div className={`${styles.btnRow} ${board.actions}`}>
+        {item.status === "new" ? (
+          <Answers item={item} fullDays={fullDaysOf(item, taken)} small />
+        ) : (
+          <span className={styles.pill} data-tone={TONE[item.status]}>
+            {STATUS_LABEL[item.status]}
+          </span>
         )}
+        <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={onOpen} aria-haspopup="dialog" aria-label={`Details of ${item.name}'s request`}>
+          Details
+        </button>
       </div>
-      <div className={board.when}>
-        <span className={`mono ${styles.pill}`} data-tone={TONE[status]}>
-          {status}
-        </span>
-        <span className={board.ago}>{timeAgo(createdAt, now)}</span>
-      </div>
-    </div>
+    </li>
   );
 }
 
-function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+/**
+ * The two answers, and no others. Once one is given it is the one that is greyed out; the other still changes it.
+ * Accepting is also greyed out when a day of the request is already full.
+ */
+function Answers({ item, fullDays, small, onAnswered }: { item: ReservationRecord; fullDays: string[]; small?: boolean; onAnswered?: () => void }) {
+  const accepted = item.status === "confirmed";
+  const rejected = item.status === "declined";
+
   return (
-    <div className={board.detail}>
-      <dt className="mono eyebrow">{term}</dt>
-      <dd>{children}</dd>
-    </div>
+    <>
+      <AnswerButton
+        id={item.id}
+        status="confirmed"
+        tone="primary"
+        small={small}
+        disabled={accepted || fullDays.length > 0}
+        title={fullDays.length > 0 ? `${fullDays.map(formatShortDate).join(", ")} already full` : undefined}
+        onAnswered={onAnswered}
+      >
+        Accept
+      </AnswerButton>
+      <AnswerButton id={item.id} status="declined" tone="danger" small={small} disabled={rejected} onAnswered={onAnswered}>
+        Reject
+      </AnswerButton>
+    </>
   );
 }
 
-function StatusButton({
-  action,
+function AnswerButton({
   id,
   status,
   children,
   tone,
+  small,
   disabled,
+  title,
+  onAnswered,
 }: {
-  action: (formData: FormData) => Promise<void>;
   id: string;
-  status: string;
+  status: "confirmed" | "declined";
   children: string;
-  tone?: "primary" | "danger";
+  tone: "primary" | "danger";
+  small?: boolean;
   disabled?: boolean;
+  title?: string;
+  onAnswered?: () => void;
 }) {
   return (
-    <form action={action}>
+    <form
+      action={async (formData) => {
+        await setReservationStatus(formData);
+        onAnswered?.();
+      }}
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="status" value={status} />
       <button
         type="submit"
         disabled={disabled}
-        className={`${styles.btn} ${styles.btnSmall} ${tone === "primary" ? styles.btnPrimary : ""} ${tone === "danger" ? styles.btnDanger : ""}`}
+        title={title}
+        className={`${styles.btn} ${small ? styles.btnSmall : ""} ${tone === "primary" ? styles.btnPrimary : styles.btnDanger}`}
       >
         {children}
       </button>
@@ -175,108 +242,93 @@ function StatusButton({
   );
 }
 
-function ReservationCard({ item, taken, now }: { item: ReservationRecord; taken: Record<string, number>; now: number }) {
+/* ----------------------------------------------------------------- Details */
+
+function Detail({ term, children, wide }: { term: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`${board.detail} ${wide ? board.detailWide : ""}`}>
+      <dt>{term}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Everything the client sent, in the dialog. Answering from here closes it. */
+function RequestDetails({ item, taken, onAnswered }: { item: ReservationRecord; taken: Record<string, number>; onAnswered: () => void }) {
   // A visitor can ask for several days at once (an interval).
   const days = reservationDates(item);
-  // A request takes a place on each of its days only once it is confirmed. While it waits, show how many
-  // places are already confirmed on its days, and do not offer to confirm it into a day that is full.
+  // While a request waits, show how many places are already taken on its days.
   const waiting = item.status === "new";
   const takenDays = waiting ? days.filter((day) => (taken[day] ?? 0) > 0) : [];
-  const fullDays = waiting ? days.filter((day) => (taken[day] ?? 0) >= DAY_CAPACITY) : [];
-  // The booking form asks for a phone number and an address; reservations made before that have an email.
-  const reachBy: Contact | null = item.phone
-    ? { href: telHref(item.phone), label: item.phone }
-    : item.email
-      ? { href: `mailto:${item.email}`, label: item.email }
-      : null;
+  const fullDays = fullDaysOf(item, taken);
+  // The poses the client liked, in the order they picked them (none for requests made before that step).
+  const poses = posesOf(item.poses);
 
   return (
-    <li className={`${styles.card} ${board.card}`}>
-      <CardHead name={item.name} contact={reachBy} status={item.status} createdAt={item.createdAt} now={now} />
+    <div className={board.modal}>
       <dl className={board.details}>
+        {!waiting && (
+          <Detail term="Status">
+            <span className={styles.pill} data-tone={TONE[item.status]}>
+              {STATUS_LABEL[item.status]}
+            </span>
+          </Detail>
+        )}
+        {item.phone && (
+          <Detail term="Phone">
+            <a href={telHref(item.phone)} className={board.link}>
+              {item.phone}
+            </a>
+          </Detail>
+        )}
+        {/* Reservations made before the form asked for a phone number and an address have an email instead. */}
+        {item.email && (
+          <Detail term="Email">
+            <a href={`mailto:${item.email}`} className={board.link}>
+              {item.email}
+            </a>
+          </Detail>
+        )}
         {item.sessionType && <Detail term="Session">{labelOf(SESSION_TYPES, item.sessionType)}</Detail>}
         <Detail term={days.length === 1 ? "Date" : "Dates"}>{describeDays(days, formatLongDate)}</Detail>
         <Detail term="Time">{describeTime(item.timeSlot)}</Detail>
         {item.address && <Detail term="Address">{item.address}</Detail>}
         {waiting && (
-          <Detail term="Confirmed so far">
+          <Detail term="Accepted so far" wide>
             {takenDays.length > 0 ? takenDays.map((day) => `${formatShortDate(day)} ${taken[day]}/${DAY_CAPACITY}`).join(" · ") : "Every day is still free"}
           </Detail>
         )}
+        {poses.length > 0 && (
+          <Detail term={`Poses (${poses.length})`} wide>
+            <ul className={board.poses}>
+              {poses.map((pose) => (
+                <li key={pose.id} className={board.pose}>
+                  <span className={board.poseArt}>
+                    <Image src={poseSrc(pose.id)} alt="" fill sizes="72px" className={board.poseImage} />
+                  </span>
+                  <span className={board.poseName}>{pose.title}</span>
+                </li>
+              ))}
+            </ul>
+          </Detail>
+        )}
+        {item.notes && (
+          <Detail term="Notes" wide>
+            <p className={board.message}>{item.notes}</p>
+          </Detail>
+        )}
       </dl>
-      {item.notes && <p className={board.message}>{item.notes}</p>}
+
       {fullDays.length > 0 && (
         <p role="status" className={board.warning}>
-          {fullDays.map(formatShortDate).join(", ")} {fullDays.length === 1 ? "is" : "are"} already full ({DAY_CAPACITY}/{DAY_CAPACITY} confirmed), so this request cannot be
-          confirmed. Call the client to choose other days, or decline it.
+          {fullDays.map(formatShortDate).join(", ")} {fullDays.length === 1 ? "is" : "are"} already full ({DAY_CAPACITY}/{DAY_CAPACITY} accepted), so this request cannot be
+          accepted.{waiting && " Reach out to the client to choose other days, or reject it."}
         </p>
       )}
-      <div className={`${styles.btnRow} ${board.actions}`}>
-        {reachBy && (
-          <a href={reachBy.href} className={`${styles.btn} ${styles.btnSmall} ${styles.btnDark}`}>
-            {item.phone ? "Call" : "Reply by email"}
-          </a>
-        )}
-        {item.status === "new" ? (
-          <>
-            <StatusButton action={setReservationStatus} id={item.id} status="confirmed" tone="primary" disabled={fullDays.length > 0}>
-              Confirm
-            </StatusButton>
-            <StatusButton action={setReservationStatus} id={item.id} status="declined" tone="danger">
-              Decline
-            </StatusButton>
-          </>
-        ) : (
-          <StatusButton action={setReservationStatus} id={item.id} status="new">
-            Mark as new
-          </StatusButton>
-        )}
-        {item.status !== "archived" && (
-          <StatusButton action={setReservationStatus} id={item.id} status="archived">
-            Archive
-          </StatusButton>
-        )}
-      </div>
-    </li>
-  );
-}
 
-function CollabCard({ item, collaborations, now }: { item: CollabRecord; collaborations: Props["collaborations"]; now: number }) {
-  const inspiredBy = collaborations.find((entry) => entry.slug === item.reference);
-
-  return (
-    <li className={`${styles.card} ${board.card}`}>
-      <CardHead name={item.name} contact={{ href: `mailto:${item.email}`, label: item.email }} status={item.status} createdAt={item.createdAt} now={now} />
-      <dl className={board.details}>
-        <Detail term="Project">{labelOf(COLLAB_TYPES, item.type)}</Detail>
-        <Detail term="Timing">{labelOf(COLLAB_TIMEFRAMES, item.timeframe)}</Detail>
-        {item.brand && <Detail term="Brand">{item.brand}</Detail>}
-        {item.link && <Detail term="Link">{item.link}</Detail>}
-        {inspiredBy && <Detail term="Inspired by">{inspiredBy.title}</Detail>}
-      </dl>
-      <p className={board.message}>{item.message}</p>
-      <div className={`${styles.btnRow} ${board.actions}`}>
-        <a
-          href={`mailto:${item.email}?subject=${encodeURIComponent(`Your collaboration idea${item.brand ? ` for ${item.brand}` : ""}`)}`}
-          className={`${styles.btn} ${styles.btnSmall} ${styles.btnDark}`}
-        >
-          Reply by email
-        </a>
-        {item.status === "new" ? (
-          <StatusButton action={setCollabStatus} id={item.id} status="replied" tone="primary">
-            Mark as replied
-          </StatusButton>
-        ) : (
-          <StatusButton action={setCollabStatus} id={item.id} status="new">
-            Mark as new
-          </StatusButton>
-        )}
-        {item.status !== "archived" && (
-          <StatusButton action={setCollabStatus} id={item.id} status="archived">
-            Archive
-          </StatusButton>
-        )}
+      <div className={`${styles.btnRow} ${board.modalActions}`}>
+        <Answers item={item} fullDays={fullDays} onAnswered={onAnswered} />
       </div>
-    </li>
+    </div>
   );
 }

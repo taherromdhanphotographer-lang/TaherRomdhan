@@ -58,7 +58,12 @@ export type VideoSlot = {
  * file in /public/videos (MP4 plays everywhere) and add a line here, for example:
  *   { src: "/videos/avenor-autumn.mp4", title: "Avenor Autumn, the film" },
  */
-export const VIDEO_LIBRARY: readonly VideoSlot[] = [];
+export const VIDEO_LIBRARY: readonly VideoSlot[] = [
+  // Screen recordings to test the video features with (public/videos/Screen Recordings).
+  { src: "/videos/Screen Recordings/Screen Recording 2026-12-04 122628.mp4", title: "Screen recording, 4 Dec 2026, 12:26" },
+  { src: "/videos/Screen Recordings/Screen Recording 2026-12-04 131419.mp4", title: "Screen recording, 4 Dec 2026, 13:14" },
+  { src: "/videos/Screen Recordings/Screen Recording 2026-12-09 184600.mp4", title: "Screen recording, 9 Dec 2026, 18:46" },
+];
 
 /** Every photograph in /public, for the studio dashboard's photo picker. */
 export const PHOTO_LIBRARY: readonly Required<PhotoSlot>[] = PHOTOS;
@@ -102,8 +107,10 @@ export const FOOTER_LINKS = [
   { label: "Collaborations", href: "/collaborations" },
   { label: "Reservation", href: "/#reservation" },
   { label: "Feedbacks", href: "/#feedbacks" },
-  { label: "Client area", href: "/login" },
 ];
+
+/** The client area (the login page) is a button in the navbar, not a link. */
+export const CLIENT_AREA = { label: "Client area", href: "/login" };
 
 /* ------------------------------------------------------------------ Hero */
 
@@ -166,20 +173,18 @@ export const TICKER_ITEMS = [SITE.name, SITE.name, SITE.name, SITE.name];
 
 /* ----------------------------------------------------------------- About */
 
+/** The About section: the name (SITE.name) as the heading, one welcome sentence, and a single figure. */
 export const ABOUT = {
   /** Shown in the About section's 3D scene (see components/About.tsx). */
   portrait: PHOTOGRAPHER,
-  /** The paragraph under the name. */
+  /** The sentence under the name. */
   description:
     "Welcome to my world of photography, where every frame tells a story and every detail matters.",
   /** Two floating badges on the portrait: where the photographer is based, and the light. */
-  badges: { place: "Gafsa, TN", light: "Natural light" },
-  disciplines: ["Editorial Portraits", "Brand Campaigns", "Architecture & Interiors", "Still Life"],
-  /** The figures, two small cards side by side under the disciplines. */
-  stats: [
-    { value: "5+ Yrs", label: "EXPERIENCE" },
-    { value: "10+", label: "COLLABORATIONS" },
-  ],
+  badges: { place: "Tunisia", light: "Natural light" },
+  disciplines: ["Editorial Portraits", "Brand Campaigns", "Architecture & Interiors", "Weddings"],
+  /** The one figure, shown on a sand card under the disciplines. */
+  stat: { value: "5+", label: "Years of experience" },
 };
 
 /* --------------------------------------------------------------- Gallery */
@@ -303,8 +308,18 @@ export const TESTIMONIALS = [
 
 /* -------------------------------------------------------- Collaborations */
 
+/**
+ * The categories a new site starts with. The studio manages its own from the dashboard (add, rename, delete), and they
+ * are kept with the rest of its data: see `storedCollabCategories` in lib/collaborations.ts. "All" is the filter that
+ * shows everything; it is not a category a collaboration can have.
+ */
 export const COLLAB_CATEGORIES = ["All", "Fashion", "Venues", "Brands", "Artists"] as const;
-export type CollabCategory = (typeof COLLAB_CATEGORIES)[number];
+
+/** The name of a category, as the studio wrote it. */
+export type CollabCategory = string;
+
+/** A film shown in a collaboration's viewer, after its photographs. A file the studio uploaded (see lib/uploads.ts). */
+export type CollabVideo = { src: string; title: string };
 
 /**
  * One collaboration. `src` / `alt` are its cover (the card on the collaborations page); `images`
@@ -317,7 +332,7 @@ export type Collaboration = Required<PhotoSlot> & {
   /** The brand, venue or artist the work was made with. */
   partner: string;
   title: string;
-  category: Exclude<CollabCategory, "All">;
+  category: CollabCategory;
   year: string;
   location: string;
   /** What the photographer did on the project. */
@@ -330,6 +345,8 @@ export type Collaboration = Required<PhotoSlot> & {
   credits: { role: string; name: string }[];
   quote?: { text: string; by: string };
   images: Required<PhotoSlot>[];
+  /** Films, shown after the photographs. Missing when there are none. */
+  videos?: CollabVideo[];
 };
 
 type CollabDraft = Omit<Collaboration, "number" | "src" | "alt" | "images">;
@@ -489,34 +506,15 @@ export const COLLABORATIONS: Collaboration[] = [
 
 /** The collaborations page: hero copy, the process, and the request form's options. */
 export const COLLAB_PAGE = {
-  tag: "OPEN TO NEW COLLABORATIONS",
   /** Shown huge, one word per line: the first in capitals, the second in italic. */
   title: ["Made", "together."],
-  lead: "Designers, venues, brands and artists I have made work with, and an open door for the next one.",
+  /** Two short sentences: who I work with, then what to do next. */
+  lead: "I make work with brands, designers, venues and artists. Have a project in mind? Let\u2019s talk.",
 };
 
-/** How a collaboration comes about. There is no request form: every one starts with a direct call or
- *  email, and every one on the page was added by the studio itself afterwards. */
-export const COLLAB_STEPS = [
-  {
-    title: "Get in touch",
-    text: "Call me or write to me directly, by phone or email. There is no form to fill in: you speak to me, not to a system.",
-  },
-  {
-    title: "Talk it through",
-    text: "A short call, then a mood board and a plan: locations, people, light, and how the pictures will be used.",
-  },
-  {
-    title: "Make it together",
-    text: "We shoot, and you receive a curated set within two weeks, with credit and usage agreed up front. Then I add the collaboration to this page myself.",
-  },
-];
-
-export const COLLAB_PROMISES = [
-  "A personal answer from me, by phone or email",
-  "A short call and a mood board before anything is booked",
-  "Credit and image rights agreed in writing",
-];
+/** The band under the collaborations hero: one word, repeated (shown in capitals). There are enough of
+ *  them that one copy is wider than the band on any screen, so the loop never shows a gap. */
+export const COLLAB_MARQUEE = Array.from({ length: 12 }, () => "Collab");
 
 export const COLLAB_TYPES = [
   { value: "campaign", label: "Brand campaign" },

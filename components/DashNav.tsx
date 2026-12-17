@@ -5,18 +5,10 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import styles from "./DashShell.module.css";
 
-export type NavIcon = "overview" | "requests" | "schedule" | "gallery" | "collaborations" | "clients" | "works" | "home";
+export type NavIcon = "requests" | "schedule" | "gallery" | "collaborations" | "clients" | "works" | "home";
 export type NavItem = { label: string; href: string; icon: NavIcon; /** Highlight for every page under this path. */ prefix?: boolean };
 
 const ICONS: Record<NavIcon, ReactNode> = {
-  overview: (
-    <>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
-    </>
-  ),
   requests: (
     <>
       <path d="M3.5 13.5 6 5.5a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 5.5l2.5 8" />

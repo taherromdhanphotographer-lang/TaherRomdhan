@@ -3,6 +3,7 @@ import { MAX_BOOKING_DAYS, addDays, checkDate, formatShortDates, resolveTime, ut
 import { isValidAddress, isValidPhone } from "@/lib/booking";
 import { SESSION_TYPES } from "@/lib/content";
 import { addReservation } from "@/lib/db";
+import { POSES, poseById } from "@/lib/poses";
 
 const SESSION_VALUES: readonly string[] = SESSION_TYPES.map((type) => type.value);
 
@@ -26,6 +27,22 @@ function readDates(body: Record<string, unknown>): string[] | null {
   return days;
 }
 
+/**
+ * The poses the visitor picked in the last step: a list of ids from the catalog (lib/poses.ts). Having
+ * picked none is fine (the step is optional). Returns them without repeats, or null when it is not a
+ * list of known ids.
+ */
+function readPoses(body: Record<string, unknown>): string[] | null {
+  if (body.poses === undefined) return [];
+  if (!Array.isArray(body.poses) || body.poses.length > POSES.length) return null;
+  const ids: string[] = [];
+  for (const entry of body.poses) {
+    if (typeof entry !== "string" || !poseById(entry)) return null;
+    if (!ids.includes(entry)) ids.push(entry);
+  }
+  return ids;
+}
+
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -45,6 +62,7 @@ export async function POST(request: Request) {
   // the hours they chose ("09:00-12:00"), which are kept.
   const timeSlot = text(body.timeSlot ?? "", 20);
   const notes = text(body.notes ?? "", 2000);
+  const poses = readPoses(body);
 
   if (!name) {
     return NextResponse.json({ error: "Please enter your name." }, { status: 422 });
@@ -60,6 +78,9 @@ export async function POST(request: Request) {
   }
   if (!dates || notes === null || timeSlot === null || (timeSlot && !resolveTime(timeSlot))) {
     return NextResponse.json({ error: `Choose between 1 and ${MAX_BOOKING_DAYS} days.` }, { status: 422 });
+  }
+  if (!poses) {
+    return NextResponse.json({ error: "One of the poses you chose is not available. Please choose again." }, { status: 422 });
   }
 
   // The visitor's calendar runs on their own clock, which can be a day ahead of or behind UTC.
@@ -79,7 +100,7 @@ export async function POST(request: Request) {
   // Saved for the studio dashboard (/admin). If it cannot be saved, say so: the visitor must not be
   // told it worked when the request has been lost.
   try {
-    const saved = await addReservation({ name, address, phone, sessionType, dates, timeSlot, notes });
+    const saved = await addReservation({ name, address, phone, sessionType, dates, timeSlot, poses, notes });
     if (!saved.ok) {
       const list = formatShortDates(saved.dates);
       const many = saved.dates.length > 1;

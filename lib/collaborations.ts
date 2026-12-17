@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { COLLABORATIONS, type Collaboration } from "./content";
+import { COLLABORATIONS, COLLAB_CATEGORIES, type Collaboration } from "./content";
 import type { Db, StoredCollaboration } from "./dashboard";
 import { readDb } from "./db";
 
@@ -28,6 +28,19 @@ export function storedCollaborations(db: Db): StoredCollaboration[] {
       return stored as StoredCollaboration;
     })
   );
+}
+
+/** The categories as stored (without "All"), or the starting ones while the studio has not edited them yet. */
+export function storedCollabCategories(db: Db): string[] {
+  return db.collabCategories ?? COLLAB_CATEGORIES.filter((name) => name !== "All");
+}
+
+/** The categories for the public page's filters, in order. Cached and tagged like the collaborations. */
+export async function getCollabCategories(): Promise<string[]> {
+  "use cache";
+  cacheTag(COLLABORATIONS_TAG);
+  cacheLife("max");
+  return storedCollabCategories(await readDb());
 }
 
 /**
