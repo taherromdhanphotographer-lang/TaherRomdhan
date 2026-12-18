@@ -1,0 +1,111 @@
+/* The search box of a studio list (see DashSearch): a pill with the filter bar's recipe (Dash.module.css's
+   .chips): a hairline of sand, a soft warm shadow, a lens on the left and, once something is typed, a round
+   button to clear it. It takes the room the filters leave, and no more than 420px of it. */
+
+.search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  color: var(--sand-deep);
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.search:focus-within .icon {
+  color: var(--ink);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 46px 0 44px;
+  border: 1px solid rgba(200, 173, 138, 0.38);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #fff 0%, #fbf8f1 100%);
+  box-shadow:
+    0 12px 24px -18px rgba(41, 37, 34, 0.5),
+    inset 0 1px 0 #fff;
+  color: var(--ink);
+  /* 16px keeps iOS from zooming into the field. */
+  font-size: 16px;
+  line-height: 24px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.input::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+.input:hover {
+  border-color: var(--sand-deep);
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--sand-deep);
+  box-shadow: 0 0 0 3px rgba(200, 173, 138, 0.45);
+}
+
+/* The browser's own clear button is replaced by .clear. */
+.input::-webkit-search-cancel-button,
+.input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(200, 173, 138, 0.22);
+  color: var(--brown);
+  transform: translateY(-50%);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.clear:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
+/* On a phone it takes a line of its own, across the whole width. */
+@media (max-width: 640px) {
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon,
+  .input,
+  .clear {
+    transition: none;
+  }
+}

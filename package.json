@@ -17,9 +17,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "db:check": "node scripts/check-db.mjs",
+    "db:seed": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed.mjs",
+    "db:test": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-test.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

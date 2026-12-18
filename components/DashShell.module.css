@@ -1,9 +1,13 @@
 /*
  * The frame of the dashboards (see DashShell and DashNav).
  *
+ * The studio wears the website's identity: the ivory ground with a drift of sand light, a dark "stage" for
+ * the sidebar (the sign-in page's ink gradient, sand glows and fine grid), a sand pill for the page you are
+ * on (the gallery's tabs), and, on phones, a floating white pill along the bottom edge (the site's navbar).
+ *
  * Built phone first. On a phone it is a slim bar at the top (brand, "View site", "Sign out") and the
- * navigation as a bar fixed to the bottom edge, within thumb's reach. From 861px up the studio gets a
- * sidebar and the client's area a single bar across the top.
+ * navigation as a pill floating over the bottom edge, within thumb's reach. From 861px up the studio gets
+ * a sidebar and the client's area a single bar across the top.
  */
 
 .shell {
@@ -11,12 +15,23 @@
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
-  background: #f6f6f4;
-  color: var(--c-text);
+  background: var(--ivory);
+  color: var(--ink);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
 
-  /* The studio is plain: one sans face, grey lines and neutral surfaces instead of the website's
-     serif display, mono labels and sand. Every dashboard stylesheet reads these, so they change together. */
+/* The studio takes the website's tokens as they are (globals.css): ivory, sand, ink, the display face and
+   the mono labels. Only the lines are warmer, so a hairline reads as sand rather than grey. */
+.admin {
+  --line: rgba(166, 141, 108, 0.3);
+  --c-line: rgba(166, 141, 108, 0.3);
+}
+
+/* The client variant is the plain one: one sans face, grey lines and neutral surfaces. */
+.client {
+  background: #f6f6f4;
+  color: #1c1c1a;
+
   --font-display: var(--font-sans), system-ui, sans-serif;
   --font-mono: var(--font-sans), system-ui, sans-serif;
   --ivory: #f6f6f4;
@@ -36,14 +51,26 @@
   --c-glow: transparent;
 }
 
-/* The small labels ("Studio", "Phone"...) keep the website's markup but are plain here: normal case, no spacing. */
-.shell :is(.mono, .eyebrow, .kicker) {
+/* The small labels keep the website's markup but are plain here: normal case, no spacing. */
+.client :is(:global(.mono), :global(.eyebrow), :global(.kicker)) {
   text-transform: none;
   letter-spacing: 0;
 }
 
-.shell .eyebrow {
+.client :global(.eyebrow) {
   color: var(--c-muted);
+}
+
+/* A drift of sand light behind the studio's pages, held to the screen while the page scrolls. */
+.admin::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(52% 38% at 92% -6%, rgba(200, 173, 138, 0.36), transparent 72%),
+    radial-gradient(44% 34% at 18% 112%, rgba(200, 173, 138, 0.2), transparent 70%);
+  pointer-events: none;
 }
 
 /* A link that only shows when it is reached with the keyboard, to jump past the navigation. */
@@ -52,8 +79,8 @@
   top: -80px;
   left: 16px;
   z-index: 100;
-  padding: 10px 16px;
-  border-radius: 8px;
+  padding: 10px 18px;
+  border-radius: 9999px;
   background: var(--ink);
   color: #fff;
   text-decoration: none;
@@ -62,7 +89,7 @@
 
 .skip:focus-visible {
   top: 12px;
-  outline: 2px solid #fff;
+  outline: 2px solid var(--sand);
   outline-offset: 2px;
 }
 
@@ -82,82 +109,126 @@
   background: #fff;
 }
 
+/* The studio's bar is the dark stage: the same ink, sand glows and fine grid as the sign-in page. */
+.admin .side {
+  border-bottom: 1px solid rgba(243, 237, 228, 0.08);
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgba(200, 173, 138, 0.24), transparent 70%),
+    radial-gradient(90% 40% at 0% 100%, rgba(166, 141, 108, 0.2), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(180deg, #2c2724 0%, #1f1b18 100%);
+  color: #f3ede4;
+}
+
+/* The focus ring is the lighter sand, to show on the dark. */
+.admin .side :focus-visible {
+  outline-color: var(--sand);
+}
+
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  border-radius: 8px;
-  color: var(--c-text);
+  border-radius: 9999px;
+  color: var(--ink);
   text-decoration: none;
 }
 
-.brand:focus-visible {
-  outline: 2px solid var(--c-text);
-  outline-offset: 3px;
+.admin .brand {
+  color: #f3ede4;
 }
 
-/* The initials, in a small dark square. */
+.brand:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 4px;
+}
+
+/* The initials in a round seal ringed in sand: the sign-in page's badge. */
 .mark {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
   background: var(--ink);
-  color: #fff;
-  font-weight: 600;
+  color: var(--sand);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
   font-size: 13px;
   line-height: 1;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 4px rgba(200, 173, 138, 0.22);
+}
+
+.admin .mark {
+  background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  color: #2b1d0a;
+  box-shadow:
+    0 0 0 4px rgba(200, 173, 138, 0.2),
+    0 10px 18px -10px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .brandText {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .brandName {
   overflow: hidden;
-  font-weight: 600;
-  font-size: 15px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 17px;
   line-height: 20px;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .brandLabel {
-  font-size: 12.5px;
-  line-height: 16px;
-  color: var(--c-muted);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.14em;
+  color: var(--sand-deep);
 }
 
-/* ------------------------------------------------------------------ Navigation (phone: along the bottom edge) */
+.admin .brandLabel {
+  color: var(--sand);
+}
+
+/* ------------------------------------------------------------------ Navigation (phone: a pill over the bottom edge) */
 
 .nav {
   position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 12px;
   z-index: 40;
   display: flex;
   align-items: stretch;
   gap: 2px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  border-top: 1px solid var(--c-line);
+  border-radius: 9999px;
   background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(200, 173, 138, 0.22),
+    0 16px 36px -14px rgba(41, 37, 34, 0.42),
+    0 3px 8px -2px rgba(41, 37, 34, 0.14);
 }
 
 .nav::-webkit-scrollbar {
   display: none;
 }
 
-/* DashNav renders these: an icon above its label, the current page filled. */
+/* DashNav renders these: an icon above its label, the current page on a sand pill. */
 .link {
   display: flex;
   flex: 1 0 auto;
@@ -166,17 +237,18 @@
   justify-content: center;
   gap: 3px;
   min-width: 62px;
-  min-height: 52px;
+  min-height: 50px;
   padding: 6px 10px;
-  border-radius: 8px;
-  color: var(--c-muted);
+  border-radius: 9999px;
+  color: var(--brown);
   font-size: 11.5px;
   line-height: 14px;
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .link svg {
@@ -184,19 +256,22 @@
 }
 
 .link:hover {
-  background: var(--c-surface-hover);
-  color: var(--c-text);
+  background: rgba(200, 173, 138, 0.2);
+  color: var(--ink);
 }
 
 .link:focus-visible {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--sand-deep);
   outline-offset: -2px;
 }
 
 .link[aria-current="page"] {
-  background: #ececea;
-  color: var(--c-text);
+  background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  color: var(--ink);
   font-weight: 600;
+  box-shadow:
+    0 8px 16px -10px rgba(120, 90, 50, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 /* ------------------------------------------------------------------ View site, sign out */
@@ -212,23 +287,30 @@
   margin: 0;
 }
 
+/* The site's outlined pill: it turns to ink on hover. */
 .tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--c-line-sand);
-  border-radius: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
   background: #fff;
-  color: var(--c-text);
+  box-shadow: inset 0 0 0 1px rgba(91, 74, 58, 0.3);
+  color: var(--brown);
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 500;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 18px;
+  letter-spacing: 0.04em;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .tool svg {
@@ -236,20 +318,35 @@
 }
 
 .tool:hover {
-  background: var(--c-surface-hover);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: #fff;
 }
 
 .tool:focus-visible {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--sand-deep);
   outline-offset: 2px;
+}
+
+/* On the dark bar the pill is outlined in ivory, and fills with it on hover. */
+.admin .tool {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(243, 237, 228, 0.28);
+  color: #f3ede4;
+}
+
+.admin .tool:hover {
+  background: #f3ede4;
+  box-shadow: inset 0 0 0 1px #f3ede4;
+  color: var(--ink);
 }
 
 /* ------------------------------------------------------------------ The page */
 
 .main {
   min-width: 0;
-  /* Room for the bottom bar; lights that drift past the edge (see ClientArea) are clipped, not scrolled. */
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  /* Room for the bottom pill; lights that drift past the edge (see ClientArea) are clipped, not scrolled. */
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
   overflow-x: clip;
 }
 
@@ -321,7 +418,7 @@
 
   .admin {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
   }
 
   .admin .side {
@@ -329,12 +426,10 @@
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 20px;
-    padding: 20px 12px 14px;
+    gap: 28px;
+    padding: 26px 14px 16px;
     overflow-y: auto;
-    border-right: 1px solid var(--c-line);
     border-bottom: 0;
-    background: #fff;
   }
 
   .admin .brand {
@@ -344,56 +439,73 @@
   .admin .nav {
     position: static;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
     padding: 0;
     overflow: visible;
-    border-top: 0;
+    border-radius: 0;
     background: none;
+    box-shadow: none;
   }
 
   .admin .link {
     flex: none;
     flex-direction: row;
     justify-content: flex-start;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
-    min-height: 38px;
-    padding: 8px 10px;
+    min-height: 44px;
+    padding: 8px 18px;
+    color: rgba(243, 237, 228, 0.7);
     font-weight: 500;
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 20px;
   }
 
+  .admin .link:hover {
+    background: rgba(243, 237, 228, 0.09);
+    color: #fff;
+  }
+
+  .admin .link:focus-visible {
+    outline-color: var(--sand);
+  }
+
+  /* After the hover rule, so the page you are on keeps its sand pill under the pointer. */
   .admin .link[aria-current="page"] {
+    background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+    color: var(--ink);
     font-weight: 600;
   }
 
   .admin .tools {
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
+    gap: 4px;
     margin-top: auto;
-    padding-top: 12px;
-    border-top: 1px solid var(--c-line);
+    padding-top: 14px;
+    border-top: 1px solid rgba(243, 237, 228, 0.12);
   }
 
   .admin .tool {
     justify-content: flex-start;
-    gap: 12px;
+    gap: 14px;
     width: 100%;
-    min-height: 38px;
-    padding: 8px 10px;
-    border: 0;
+    min-height: 44px;
+    padding: 8px 18px;
     background: transparent;
-    color: var(--c-muted);
-    font-size: 14.5px;
+    box-shadow: none;
+    color: rgba(243, 237, 228, 0.7);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 15px;
     line-height: 20px;
+    letter-spacing: 0;
     text-align: left;
   }
 
   .admin .tool:hover {
-    background: var(--c-surface-hover);
-    color: var(--c-text);
+    background: rgba(243, 237, 228, 0.09);
+    box-shadow: none;
+    color: #fff;
   }
 
   .admin .main {
@@ -415,8 +527,9 @@
     gap: 4px;
     padding: 0;
     overflow: visible;
-    border-top: 0;
+    border-radius: 0;
     background: none;
+    box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -428,7 +541,6 @@
     min-width: 0;
     min-height: 40px;
     padding: 8px 16px;
-    border-radius: 9999px;
     font-family: var(--font-sans), system-ui, sans-serif;
     font-weight: 500;
     font-size: 14px;
@@ -444,7 +556,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .skip,
-  .mark,
   .link,
   .tool {
     transition: none;

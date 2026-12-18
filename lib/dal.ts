@@ -1,11 +1,10 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { requireAdmin, requireClient } from "./auth";
-import { isOnAgenda, toScheduleBooking } from "./agenda";
+import { toScheduleBooking } from "./agenda";
 import { utcISO } from "./availability";
-import { storedCollabCategories, storedCollaborations, withNumbers } from "./collaborations";
-import { PHOTO_LIBRARY, VIDEO_LIBRARY, type Collaboration } from "./content";
-import { storedGallery } from "./gallery";
+import { withNumbers } from "./collaborations";
+import type { Collaboration } from "./content";
 import { numberGallery, type NumberedCategory } from "./gallery-model";
 import {
   countBookedDays,
@@ -16,7 +15,11 @@ import {
   type UploadRecord,
   type WorkRecord,
 } from "./dashboard";
-import { readDb } from "./db";
+import { listClientRecords } from "./store/clients";
+import { listReservations } from "./store/reservations";
+import { listCollabCategories, listCollaborations, listGallery } from "./store/site";
+import { allWorks, workOfClient, worksOfClient } from "./store/works";
+import { workMedia } from "./work-media";
 
 /**
  * The data access layer: the only way the dashboards read data. Every function starts by checking
@@ -26,7 +29,8 @@ import { readDb } from "./db";
 
 /* ------------------------------------------------------------- Studio */
 
-export type WorkWithClient = WorkRecord & { clientName: string; clientCompany: string };
+/** A client with their own works, newest session first: what the studio's Works page is made of. */
+export type ClientWithWorks = Client & { works: WorkRecord[] };
 
 /** The booking requests, plus the time they were read, so "3 hours ago" labels agree on server and client. */
 export async function getRequests(): Promise<{
@@ -36,10 +40,10 @@ export async function getRequests(): Promise<{
   now: number;
 }> {
   await requireAdmin();
-  const db = await readDb();
+  const reservations = await listReservations();
   return {
-    reservations: db.reservations,
-    taken: countBookedDays(db.reservations),
+    reservations,
+    taken: countBookedDays(reservations),
     now: Date.now(),
   };
 }
@@ -49,14 +53,14 @@ export type CollabAdminData = { collaborations: Collaboration[]; categories: str
 
 export async function getCollabAdminData(): Promise<CollabAdminData> {
   await requireAdmin();
-  const db = await readDb();
-  return { collaborations: withNumbers(storedCollaborations(db)), categories: storedCollabCategories(db), uploads: db.uploads ?? [] };
+  const [{ collaborations, uploads }, categories] = await Promise.all([listCollaborations(), listCollabCategories()]);
+  return { collaborations: withNumbers(collaborations), categories, uploads };
 }
 
 /** The gallery's categories, with their projects and each project's photographs, in order, for the studio to edit. */
 export async function listAdminGallery(): Promise<NumberedCategory[]> {
   await requireAdmin();
-  return numberGallery(storedGallery(await readDb()));
+  return numberGallery(await listGallery());
 }
 
 /** An accepted booking, with everything the agenda shows about it. */
@@ -90,37 +94,29 @@ export type ScheduleData = {
 
 export async function getSchedule(): Promise<ScheduleData> {
   await requireAdmin();
-  const db = await readDb();
+  // Only the bookings the studio accepted (and later maybe canceled) are on the agenda; a request still waiting, or rejected, never was.
+  const reservations = await listReservations(["confirmed", "canceled"]);
 
   return {
     today: utcISO(new Date()),
-    bookings: db.reservations.filter(isOnAgenda).map(toScheduleBooking),
+    bookings: reservations.map(toScheduleBooking),
   };
 }
 
 export async function listClients(): Promise<(Client & { works: number })[]> {
   await requireAdmin();
-  const db = await readDb();
-  return db.clients.map((record) => ({
-    ...toClient(record),
-    works: db.works.filter((work) => work.clientId === record.id).length,
-  }));
+  return (await listClientRecords()).map(({ works, ...record }) => ({ ...toClient(record), works }));
 }
 
-export async function listAllWorks(): Promise<{ works: WorkWithClient[]; clients: Client[] }> {
+/** What the studio's Works page works with: every client with their own works, and the files uploaded so far (their names, sizes and film covers). */
+export async function getWorksByClient(): Promise<{ clients: ClientWithWorks[]; uploads: UploadRecord[] }> {
   await requireAdmin();
-  const db = await readDb();
+  const [records, { works, uploads }] = await Promise.all([listClientRecords(), allWorks()]);
   return {
-    works: db.works
-      .map((work) => withClient(work, db.clients))
-      .sort((a, b) => b.shotOn.localeCompare(a.shotOn)),
-    clients: db.clients.map(toClient),
+    // The newest client first, as in the Clients tab; each client's works are the newest session first.
+    clients: records.map(({ works: _count, ...record }) => ({ ...toClient(record), works: works.filter((work) => work.clientId === record.id) })),
+    uploads,
   };
-}
-
-function withClient(work: WorkRecord, clients: { id: string; name: string; company: string }[]): WorkWithClient {
-  const client = clients.find((candidate) => candidate.id === work.clientId);
-  return { ...work, clientName: client?.name ?? "Removed client", clientCompany: client?.company ?? "" };
 }
 
 /* ------------------------------------------------------------- Client */
@@ -128,10 +124,7 @@ function withClient(work: WorkRecord, clients: { id: string; name: string; compa
 /** The signed-in client and their own works, newest session first. */
 export async function getClientHome() {
   const client = await requireClient();
-  const works = (await readDb()).works
-    .filter((work) => work.clientId === client.id)
-    .sort((a, b) => b.shotOn.localeCompare(a.shotOn));
-  return { client, works };
+  return { client, works: await worksOfClient(client.id) };
 }
 
 /**
@@ -150,14 +143,7 @@ export async function getClientMedia(): Promise<{ client: Client; items: MediaIt
   };
 
   for (const work of works) {
-    const base = { project: work.title, shotOn: work.shotOn, note: work.note };
-    for (const src of work.videos ?? []) {
-      add({ ...base, src, kind: "video", label: VIDEO_LIBRARY.find((video) => video.src === src)?.title ?? work.title });
-    }
-    work.photos.forEach((src, index) => {
-      const alt = PHOTO_LIBRARY.find((photo) => photo.src === src)?.alt;
-      add({ ...base, src, kind: "photo", label: alt ?? `${work.title}, photo ${index + 1}` });
-    });
+    for (const item of workMedia(work)) add(item);
   }
   return { client, items };
 }
@@ -165,7 +151,7 @@ export async function getClientMedia(): Promise<{ client: Client; items: MediaIt
 /** One of the signed-in client's own works. Someone else's work is a 404, as if it did not exist. */
 export async function getClientWork(id: string): Promise<{ client: Client; work: WorkRecord }> {
   const client = await requireClient();
-  const work = (await readDb()).works.find((candidate) => candidate.id === id && candidate.clientId === client.id);
+  const work = await workOfClient(client.id, id);
   if (!work) notFound();
   return { client, work };
 }

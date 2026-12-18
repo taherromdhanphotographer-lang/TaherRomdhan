@@ -13,12 +13,16 @@ import {
 } from "@/app/admin/actions";
 import { PHOTO_LIBRARY, type Collaboration } from "@/lib/content";
 import type { UploadRecord } from "@/lib/dashboard";
-import { ACCEPT, formatBytes, type UploadKind } from "@/lib/upload-types";
+import { moveWithin } from "@/lib/gallery-model";
+import { formatBytes, type UploadKind } from "@/lib/upload-types";
 import DashDialog from "./DashDialog";
+import Pager from "./Pager";
 import styles from "./Dash.module.css";
 import local from "./CollabManager.module.css";
+import chosen from "./GalleryManager.module.css";
 import picker from "./WorksManager.module.css";
-import { checkFile, uploadFile } from "./uploadFile";
+import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
+import { checkFile, coverFilm, uploadFile } from "./uploadFile";
 
 type Editing = Collaboration | "new" | null;
 
@@ -26,7 +30,7 @@ type Props = {
   collaborations: Collaboration[];
   /** The categories the studio has made, in order. */
   categories: string[];
-  /** Everything uploaded from the studio's computer so far, newest first. */
+  /** Everything uploaded from the studio's computer so far, newest first. The form only reads the name and size of a collaboration's own films from it. */
   uploads: UploadRecord[];
 };
 
@@ -34,18 +38,33 @@ type Props = {
 const MAX_PHOTOS = 12;
 const MAX_FILMS = 4;
 
-function Arrow({ direction }: { direction: "up" | "down" }) {
+/** How many collaborations a page of the list holds. */
+const PAGE_SIZE = 6;
+
+/** The description of each photograph that comes from the site's own library (an uploaded one has none to show here). */
+const ALT_BY_SRC = new Map(PHOTO_LIBRARY.map((photo) => [photo.src, photo.alt]));
+
+function Arrow({ direction }: { direction: "up" | "down" | "left" | "right" }) {
+  const path = {
+    up: "M12 19V5m0 0-6 6m6-6 6 6",
+    down: "M12 5v14m0 0 6-6m-6 6-6-6",
+    left: "M19 12H5m0 0 6-6m-6 6 6 6",
+    right: "M5 12h14m0 0-6-6m6 6-6 6",
+  }[direction];
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={direction === "up" ? "M12 19V5m0 0-6 6m6-6 6 6" : "M12 5v14m0 0 6-6m-6 6-6-6"} />
+      <path d={path} />
     </svg>
   );
 }
 
-/** One of the two order buttons: a form of its own, so it needs no script to work. */
-function Move({ id, title, direction, disabled }: { id: string; title: string; direction: "up" | "down"; disabled: boolean }) {
+/**
+ * One of the two order buttons: a form of its own, so it needs no script to work. `onMove` lets the list follow the
+ * collaboration to the page it lands on, when the move takes it over the edge of the page.
+ */
+function Move({ id, title, direction, disabled, onMove }: { id: string; title: string; direction: "up" | "down"; disabled: boolean; onMove: () => void }) {
   return (
-    <form action={moveCollaborationAction}>
+    <form action={moveCollaborationAction} onSubmit={onMove}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="direction" value={direction} />
       <button type="submit" className={local.move} disabled={disabled} aria-label={`Move ${title} ${direction === "up" ? "up" : "down"}`}>
@@ -59,6 +78,41 @@ export default function CollabManager({ collaborations, categories, uploads }: P
   const [editing, setEditing] = useState<Editing>(null);
   const [removing, setRemoving] = useState<Collaboration | null>(null);
   const [managing, setManaging] = useState(false);
+  // The page of the list, counted from 1. Deleting can leave fewer pages than the one being shown: stay on the last one.
+  const [pageNumber, setPageNumber] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(collaborations.length / PAGE_SIZE));
+  const page = Math.min(pageNumber, pageCount);
+  const first = (page - 1) * PAGE_SIZE;
+  const onPage = collaborations.slice(first, first + PAGE_SIZE);
+  const pageOf = (position: number) => Math.floor(position / PAGE_SIZE) + 1;
+
+  // A film uploaded before covers existed has none: make one for each such film that a collaboration shows, one after the other and
+  // once each, then refresh so the public page picks them up. A film the browser cannot read is skipped, and not tried again until the next visit.
+  const router = useRouter();
+  const covering = useRef(false);
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    if (covering.current) return;
+    const files = new Map(uploads.map((upload) => [upload.src, upload]));
+    const todo = new Map<string, UploadRecord>();
+    for (const item of collaborations) {
+      for (const film of item.videos ?? []) {
+        const upload = files.get(film.src);
+        if (upload && upload.kind === "video" && !upload.poster && !tried.current.has(upload.id)) todo.set(upload.id, upload);
+      }
+    }
+    if (todo.size === 0) return;
+    covering.current = true;
+    (async () => {
+      let made = false;
+      for (const upload of todo.values()) {
+        tried.current.add(upload.id);
+        if (await coverFilm(upload.src, upload.id)) made = true;
+      }
+      covering.current = false;
+      if (made) router.refresh();
+    })();
+  }, [collaborations, uploads, router]);
 
   return (
     <div className={styles.page}>
@@ -90,45 +144,65 @@ export default function CollabManager({ collaborations, categories, uploads }: P
         </div>
       ) : (
         <ol className={`${styles.card} ${local.list}`}>
-          {collaborations.map((item, index) => (
-            <li key={item.slug} className={local.row}>
-              <span className={`mono ${local.number}`}>{item.number}</span>
-              <span className={local.cover}>
-                <Image src={item.src} alt="" fill sizes="88px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
-              </span>
-              <div className={local.text}>
-                <h2 className={local.name}>{item.title}</h2>
-                <p className={local.meta}>
-                  with {item.partner} · {item.category} · {item.year} · {item.images.length} {item.images.length === 1 ? "photo" : "photos"}
-                  {item.videos && item.videos.length > 0 ? ` · ${item.videos.length} ${item.videos.length === 1 ? "film" : "films"}` : ""}
-                </p>
-                <p className={local.summary}>{item.summary}</p>
-              </div>
+          {onPage.map((item, index) => {
+            // Where it is in the whole list (the numbers and the order buttons count from the first collaboration, not the first on the page).
+            const position = first + index;
+            return (
+              <li key={item.slug} className={local.row}>
+                <span className={`mono ${local.number}`}>{item.number}</span>
+                <span className={local.cover}>
+                  <Image src={item.src} alt="" fill sizes="88px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+                </span>
+                <div className={local.text}>
+                  <h2 className={local.name}>{item.title}</h2>
+                  <p className={local.meta}>
+                    with {item.partner} · {item.category} · {item.year} · {item.images.length} {item.images.length === 1 ? "photo" : "photos"}
+                    {item.videos && item.videos.length > 0 ? ` · ${item.videos.length} ${item.videos.length === 1 ? "film" : "films"}` : ""}
+                  </p>
+                  <p className={local.summary}>{item.summary}</p>
+                </div>
 
-              <div className={local.order} role="group" aria-label={`Order of ${item.title}`}>
-                <Move id={item.slug} title={item.title} direction="up" disabled={index === 0} />
-                <Move id={item.slug} title={item.title} direction="down" disabled={index === collaborations.length - 1} />
-              </div>
+                <div className={local.order} role="group" aria-label={`Order of ${item.title}`}>
+                  <Move id={item.slug} title={item.title} direction="up" disabled={position === 0} onMove={() => setPageNumber(pageOf(position - 1))} />
+                  <Move
+                    id={item.slug}
+                    title={item.title}
+                    direction="down"
+                    disabled={position === collaborations.length - 1}
+                    onMove={() => setPageNumber(pageOf(position + 1))}
+                  />
+                </div>
 
-              <div className={`${styles.btnRow} ${local.actions}`}>
-                <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setEditing(item)}>
-                  Edit
-                </button>
-                <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => setRemoving(item)}>
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
+                <div className={`${styles.btnRow} ${local.actions}`}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setEditing(item)}>
+                    Edit
+                  </button>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => setRemoving(item)}>
+                    Delete
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ol>
       )}
+
+      <Pager
+        page={page}
+        pageCount={pageCount}
+        from={first}
+        count={onPage.length}
+        total={collaborations.length}
+        label="Pages of collaborations"
+        onPage={setPageNumber}
+      />
 
       <DashDialog
         open={editing !== null}
         onClose={() => setEditing(null)}
         wide
         title={editing === "new" ? "Add a collaboration" : "Edit collaboration"}
-        description="This is what visitors see: the title, who it was made with, the year, a short description, the photographs and the films."
+        description="This is what visitors see: the title, who it was made with, the year, a short description, and this collaboration's own photographs and films."
       >
         {editing && (
           <CollabForm
@@ -136,6 +210,8 @@ export default function CollabManager({ collaborations, categories, uploads }: P
             item={editing === "new" ? null : editing}
             categories={categories}
             uploads={uploads}
+            // A new one goes to the top of the list: show the first page, where it is.
+            onSaved={() => editing === "new" && setPageNumber(1)}
             onClose={() => setEditing(null)}
           />
         )}
@@ -182,88 +258,27 @@ export default function CollabManager({ collaborations, categories, uploads }: P
 
 /* ------------------------------------------------------------------ Form */
 
-/** A file on its way to the server (or one that did not make it). */
-type Transfer = { key: string; kind: UploadKind; name: string; progress: number; error?: string };
-
-function UploadIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-    </svg>
-  );
-}
-
 /**
- * A button that opens the computer's (or the phone's) file picker, and a place to drop files onto. The files go to
- * `onFiles` as a plain list, because the input is emptied straight afterwards so the same file can be chosen again.
+ * The collaboration's own page of the studio: what it is, and the photographs and films it shows. Each collaboration is its
+ * own: the form lists only what this one already shows (nothing from the other collaborations or from a shared library),
+ * and what is uploaded here is added to it. A photograph or film that is taken out is only taken out of this collaboration.
  */
-function UploadZone({ kind, label, hint, onFiles }: { kind: UploadKind; label: string; hint: string; onFiles: (files: File[]) => void }) {
-  const [over, setOver] = useState(false);
-
-  return (
-    <div
-      className={local.drop}
-      data-over={over ? "" : undefined}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        onFiles(Array.from(event.dataTransfer.files));
-      }}
-    >
-      <label className={`${styles.btn} ${local.pick}`}>
-        <UploadIcon />
-        {label}
-        <input
-          type="file"
-          className={local.fileInput}
-          accept={ACCEPT[kind]}
-          multiple
-          onChange={(event) => {
-            onFiles(Array.from(event.target.files ?? []));
-            event.target.value = "";
-          }}
-        />
-      </label>
-      <p className={local.hint}>{hint}</p>
-    </div>
-  );
-}
-
-/** The files of one kind that are being sent, with how far each has got, and the ones that failed, with why. */
-function Transfers({ transfers, onDismiss }: { transfers: Transfer[]; onDismiss: (key: string) => void }) {
-  if (transfers.length === 0) return null;
-  return (
-    <ul className={local.transfers} aria-live="polite">
-      {transfers.map((transfer) => (
-        <li key={transfer.key} className={local.transfer} data-error={transfer.error ? "" : undefined}>
-          <span className={local.transferName}>{transfer.name}</span>
-          {transfer.error ? (
-            <>
-              <span className={local.transferError}>{transfer.error}</span>
-              <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => onDismiss(transfer.key)}>
-                Dismiss
-              </button>
-            </>
-          ) : (
-            <>
-              <progress className={local.progress} value={transfer.progress} max={1} aria-label={`Uploading ${transfer.name}`} />
-              <span className={`mono ${local.percent}`}>{Math.round(transfer.progress * 100)}%</span>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function CollabForm({ item, categories, uploads, onClose }: { item: Collaboration | null; categories: string[]; uploads: UploadRecord[]; onClose: () => void }) {
+function CollabForm({
+  item,
+  categories,
+  uploads,
+  onSaved,
+  onClose,
+}: {
+  item: Collaboration | null;
+  categories: string[];
+  uploads: UploadRecord[];
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [result, action, pending] = useActionState<FormResult, FormData>(saveCollaborationAction, null);
+  // What this collaboration shows, in order: the first photograph is the cover, and the films come after the photographs.
   const [photos, setPhotos] = useState<string[]>(item?.images.map((image) => image.src) ?? []);
   const [films, setFilms] = useState<string[]>(item?.videos?.map((video) => video.src) ?? []);
   const [summary, setSummary] = useState(item?.summary ?? "");
@@ -275,35 +290,48 @@ function CollabForm({ item, categories, uploads, onClose }: { item: Collaboratio
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [note, setNote] = useState("");
 
-  const library = useMemo(() => {
-    const seen = new Set<string>();
-    return [...uploadedHere, ...uploads].filter((upload) => !seen.has(upload.src) && seen.add(upload.src));
-  }, [uploadedHere, uploads]);
-  const uploadedPhotos = library.filter((upload) => upload.kind === "image");
-  const uploadedFilms = library.filter((upload) => upload.kind === "video");
+  // The name and size of a file the studio uploaded, to say which film is which.
+  const fileOf = useMemo(() => new Map([...uploads, ...uploadedHere].map((upload) => [upload.src, upload])), [uploads, uploadedHere]);
   const sending = transfers.some((transfer) => !transfer.error);
 
+  const saved = useEffectEvent(onSaved);
   const close = useEffectEvent(onClose);
   useEffect(() => {
-    if (result?.ok) close();
+    if (result?.ok) {
+      saved();
+      close();
+    }
   }, [result]);
 
-  const toggle = (src: string) => {
+  const shiftPhoto = (index: number, by: -1 | 1) =>
+    setPhotos((current) => {
+      const next = [...current];
+      moveWithin(next, index, by);
+      return next;
+    });
+  const shiftFilm = (index: number, by: -1 | 1) =>
+    setFilms((current) => {
+      const next = [...current];
+      moveWithin(next, index, by);
+      return next;
+    });
+  const removePhoto = (src: string) => {
     setNote("");
-    if (!photos.includes(src) && photos.length >= MAX_PHOTOS) return setNote(`A collaboration can show ${MAX_PHOTOS} photographs at most.`);
-    setPhotos((current) => (current.includes(src) ? current.filter((entry) => entry !== src) : [...current, src]));
+    setPhotos((current) => current.filter((entry) => entry !== src));
   };
-  const toggleFilm = (src: string) => {
+  const removeFilm = (src: string) => {
     setNote("");
-    if (!films.includes(src) && films.length >= MAX_FILMS) return setNote(`A collaboration can show ${MAX_FILMS} films at most.`);
-    setFilms((current) => (current.includes(src) ? current.filter((entry) => entry !== src) : [...current, src]));
+    setFilms((current) => current.filter((entry) => entry !== src));
   };
 
   const change = (key: string, update: Partial<Transfer> | null) =>
     setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
 
-  /** Sends the files one after the other. Each one that arrives is chosen for this collaboration. */
+  /** Sends the files one after the other. Each one that arrives is added to this collaboration, until it is full. */
   const send = async (files: File[], kind: UploadKind) => {
+    const limit = kind === "image" ? MAX_PHOTOS : MAX_FILMS;
+    let room = limit - (kind === "image" ? photos.length : films.length);
+    setNote("");
     for (const file of files) {
       const key = crypto.randomUUID();
       const problem = checkFile(file, kind);
@@ -311,14 +339,25 @@ function CollabForm({ item, categories, uploads, onClose }: { item: Collaboratio
         setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0, error: problem }]);
         continue;
       }
+      // Stop before sending a file there is no room for, rather than upload it and leave it unused.
+      if (room <= 0) {
+        setNote(`A collaboration can show ${limit} ${kind === "image" ? "photographs" : "films"} at most. Take one out to add another.`);
+        break;
+      }
       setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
       try {
-        const upload = await uploadFile(file, (progress) => change(key, { progress }));
+        let upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
+        room -= 1;
+        // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), visitors see its first moments instead.
+        if (kind === "video") {
+          const poster = await coverFilm(file, upload.id);
+          if (poster) upload = { ...upload, poster };
+        }
         setUploadedHere((current) => [upload, ...current]);
         if (kind === "image") setPhotos((current) => (current.length >= MAX_PHOTOS ? current : [...current, upload.src]));
         else setFilms((current) => (current.length >= MAX_FILMS ? current : [...current, upload.src]));
         change(key, null);
-        // Brings the page's own list up to date, so the file is still there next time this form is opened.
+        // Brings the page's own list up to date, so the file's name is still known next time this form is opened.
         router.refresh();
       } catch (error) {
         change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
@@ -399,64 +438,96 @@ function CollabForm({ item, categories, uploads, onClose }: { item: Collaboratio
         <legend className="mono eyebrow">
           Photographs{" "}
           <span style={{ textTransform: "none", opacity: 0.7 }}>
-            · {photos.length} of {MAX_PHOTOS} selected, in the order you tap them; the first is the cover
+            · {photos.length} of {MAX_PHOTOS}, in the order visitors see them; the first is the cover
           </span>
         </legend>
+        {photos.length > 0 ? (
+          <ol className={chosen.chosen}>
+            {photos.map((src, index) => (
+              <li key={src} className={chosen.chosenItem}>
+                <span className={chosen.chosenThumb}>
+                  <Image src={src} alt={ALT_BY_SRC.get(src) ?? ""} fill sizes="84px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+                  <span className={`mono ${chosen.chosenTag}`} aria-hidden="true">
+                    {index === 0 ? "Cover" : index + 1}
+                  </span>
+                </span>
+                <span className={chosen.chosenButtons}>
+                  <button type="button" className={chosen.mini} disabled={index === 0} onClick={() => shiftPhoto(index, -1)} aria-label={`Move photograph ${index + 1} earlier`}>
+                    <Arrow direction="left" />
+                  </button>
+                  <button type="button" className={chosen.mini} onClick={() => removePhoto(src)} aria-label={`Remove photograph ${index + 1} from this collaboration`}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={chosen.mini}
+                    disabled={index === photos.length - 1}
+                    onClick={() => shiftPhoto(index, 1)}
+                    aria-label={`Move photograph ${index + 1} later`}
+                  >
+                    <Arrow direction="right" />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className={picker.fieldHint}>No photographs yet. Upload the first one: it becomes the cover.</p>
+        )}
         <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={(files) => send(files, "image")} />
         <Transfers transfers={transfers.filter((transfer) => transfer.kind === "image")} onDismiss={(key) => change(key, null)} />
-        <ul className={picker.thumbs}>
-          {[...uploadedPhotos.map((upload) => ({ src: upload.src, alt: upload.name })), ...PHOTO_LIBRARY].map((photo) => {
-            const position = photos.indexOf(photo.src);
-            return (
-              <li key={photo.src}>
-                <button type="button" className={picker.thumb} aria-pressed={position !== -1} aria-label={photo.alt} onClick={() => toggle(photo.src)}>
-                  <Image src={photo.src} alt="" fill sizes="110px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
-                  {position !== -1 && (
-                    <span className={`mono ${picker.order}`} aria-hidden="true">
-                      {position === 0 ? "Cover" : position + 1}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       </fieldset>
 
       <fieldset className={picker.picker}>
         <legend className="mono eyebrow">
-          Films <span style={{ textTransform: "none", opacity: 0.7 }}>· optional, {films.length} of {MAX_FILMS} shown after the photographs</span>
+          Films <span style={{ textTransform: "none", opacity: 0.7 }}>· optional, {films.length} of {MAX_FILMS}, shown after the photographs</span>
         </legend>
-        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 500 MB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
-        <Transfers transfers={transfers.filter((transfer) => transfer.kind === "video")} onDismiss={(key) => change(key, null)} />
-        {uploadedFilms.length > 0 && (
-          <ul className={local.films}>
-            {uploadedFilms.map((film) => {
-              const chosen = films.includes(film.src);
+        {films.length > 0 && (
+          <ol className={local.films}>
+            {films.map((src, index) => {
+              const file = fileOf.get(src);
+              const name = file?.name ?? item?.videos?.find((video) => video.src === src)?.title ?? `Film ${index + 1}`;
               return (
-                <li key={film.src}>
-                  <button type="button" className={local.film} aria-pressed={chosen} onClick={() => toggleFilm(film.src)}>
-                    <span className={local.filmThumb}>
-                      <video src={`${film.src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+                <li key={src} className={local.filmRow}>
+                  <span className={local.filmThumb}>
+                    {file?.poster ? (
+                      <Image src={file.poster} alt="" fill sizes="72px" style={{ objectFit: "cover" }} />
+                    ) : (
+                      <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className={local.filmText}>
+                    <span className={local.filmName}>{name}</span>
+                    <span className={local.filmMeta}>
+                      Film {index + 1}
+                      {file ? ` · ${formatBytes(file.size)}` : ""}
                     </span>
-                    <span className={local.filmText}>
-                      <span className={local.filmName}>{film.name}</span>
-                      <span className={local.filmMeta}>{formatBytes(film.size)}</span>
-                    </span>
-                    <span className={local.filmState}>{chosen ? "Shown" : "Add"}</span>
-                  </button>
+                  </span>
+                  <span className={local.filmButtons}>
+                    <button type="button" className={chosen.mini} disabled={index === 0} onClick={() => shiftFilm(index, -1)} aria-label={`Move film ${index + 1} earlier`}>
+                      <Arrow direction="up" />
+                    </button>
+                    <button type="button" className={chosen.mini} onClick={() => removeFilm(src)} aria-label={`Remove film ${index + 1} from this collaboration`}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                    <button type="button" className={chosen.mini} disabled={index === films.length - 1} onClick={() => shiftFilm(index, 1)} aria-label={`Move film ${index + 1} later`}>
+                      <Arrow direction="down" />
+                    </button>
+                  </span>
                 </li>
               );
             })}
-          </ul>
+          </ol>
         )}
+        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 500 MB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
+        <Transfers transfers={transfers.filter((transfer) => transfer.kind === "video")} onDismiss={(key) => change(key, null)} />
       </fieldset>
 
-      {note && (
-        <p role="status" className={local.note}>
-          {note}
-        </p>
-      )}
+      <UploadNote text={note} />
 
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>

@@ -20,7 +20,9 @@ import { bookingsByDate } from "@/lib/agenda";
 import { SESSION_TYPES } from "@/lib/content";
 import type { ScheduleBooking, ScheduleData } from "@/lib/dal";
 import { POSES, posesOf, poseSrc } from "@/lib/poses";
+import { fold, matchesTerms, searchTerms } from "@/lib/search";
 import DashDialog from "./DashDialog";
+import DashSearch from "./DashSearch";
 import Pager from "./Pager";
 import styles from "./Dash.module.css";
 import board from "./RequestsBoard.module.css";
@@ -31,7 +33,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const STATE_LABEL = { booked: "Booked", done: "Done", canceled: "Canceled" } as const;
 
 type View = "agenda" | "list";
-type Range = "upcoming" | "past" | "all";
+/** Which bookings the list shows: all of them, or only the canceled or the done ones. */
+type Filter = "all" | "canceled" | "done";
 
 /** How many bookings a page of the list holds. */
 const PAGE_SIZE = 8;
@@ -39,22 +42,43 @@ const PAGE_SIZE = 8;
 /** The colour of a booking's status word in the list (the same words the Requests list uses). */
 const TONE = { booked: "new", done: "good", canceled: "bad" } as const;
 
-const RANGES: { value: Range; label: string }[] = [
-  { value: "upcoming", label: "Upcoming" },
-  { value: "past", label: "Past" },
+const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
+  { value: "canceled", label: "Canceled" },
+  { value: "done", label: "Done" },
 ];
 
 /** How many bookings a day shows, one above the other. More are counted ("+1 more"); the day's window has them all. */
 const LANES_SHOWN = 2;
 
-/** A booking with its first and last day, which the list sorts and sorts out by. */
-type Entry = { booking: ScheduleBooking; first: string; last: string };
+/** A booking with its first and last day, which the list sorts by, and the text the search looks through. */
+type Entry = { booking: ScheduleBooking; first: string; last: string; search: string };
 
 const sessionLabel = (value: string) => SESSION_TYPES.find((entry) => entry.value === value)?.label ?? value;
 
 /**
- * The agenda: a month calendar of the bookings the studio has accepted. A day with a booking is blue, green once
+ * Everything a search can find in a booking: who it is for and how to reach them, what it is for, its notes and its
+ * days (as the list writes them, and as dates). The phone is there twice, as typed and as bare digits, so
+ * "22345678" finds "+216 22 345 678".
+ */
+const searchText = (booking: ScheduleBooking) =>
+  fold(
+    [
+      booking.name,
+      booking.phone,
+      booking.phone.replace(/\D/g, ""),
+      booking.email,
+      booking.address,
+      booking.notes,
+      booking.sessionType && sessionLabel(booking.sessionType),
+      describeDays(booking.dates, formatShortDate),
+      describeDays(booking.dates, formatLongDate),
+      booking.dates.join(" "),
+    ].join(" "),
+  );
+
+/**
+ * The agenda: a month calendar of the bookings the studio has accepted. A day with a booking is sand (its bar ink), green once
  * the session is done, and red when the booking was canceled (it stays on the agenda, marked as canceled, until
  * another booking is accepted for its date and takes its place). Pressing a day opens its bookings, with the
  * details and the two things the studio can do about one that is still to do: mark it done, or cancel it. The
@@ -75,8 +99,9 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
   );
 
   const [view, setView] = useState<View>("agenda");
-  const [range, setRange] = useState<Range>("upcoming");
-  // The page of the list, counted from 1. It starts over when the filter changes.
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  // The page of the list, counted from 1. It starts over when the filter or the search changes.
   const [pageNumber, setPageNumber] = useState(1);
   // The booking whose details are shown from the list. Closing keeps its id, so the dialog still has its content while it fades out.
   const [listDetail, setListDetail] = useState<{ id: string; open: boolean } | null>(null);
@@ -96,16 +121,28 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
       .filter((booking) => onAgenda.has(booking.id))
       .map((booking): Entry => {
         const days = [...booking.dates].sort();
-        return { booking, first: days[0], last: days[days.length - 1] };
+        return { booking, first: days[0], last: days[days.length - 1], search: searchText(booking) };
       });
   }, [bookings, byDate]);
-  const upcoming = entries.filter((entry) => entry.last >= today);
-  const past = entries.filter((entry) => entry.last < today);
-  const counts: Record<Range, number> = { upcoming: upcoming.length, past: past.length, all: entries.length };
-  // Soonest first; the past starts with the most recent.
-  const listed = [...(range === "upcoming" ? upcoming : range === "past" ? past : entries)].sort((a, b) =>
-    range === "past" ? b.first.localeCompare(a.first) : a.first.localeCompare(b.first),
-  );
+  // The search: every word typed has to be found (in any order), so "amel dec" narrows down as you type.
+  const terms = searchTerms(query);
+  const found = terms.length === 0 ? entries : entries.filter((entry) => matchesTerms(entry.search, terms));
+  // The numbers on the filters count what the search found.
+  const counts: Record<Filter, number> = {
+    all: found.length,
+    canceled: found.filter((entry) => entry.booking.state === "canceled").length,
+    done: found.filter((entry) => entry.booking.state === "done").length,
+  };
+  const isPast = (entry: Entry) => entry.last < today;
+  // "All" reads like an agenda: what is still ahead, soonest first, then what is behind, most recent first.
+  // The canceled and the done ones are history: most recent first.
+  const listed = found
+    .filter((entry) => filter === "all" || entry.booking.state === filter)
+    .sort((a, b) => {
+      if (filter === "all" && isPast(a) !== isPast(b)) return isPast(a) ? 1 : -1;
+      const newestFirst = filter !== "all" || isPast(a);
+      return newestFirst ? b.first.localeCompare(a.first) : a.first.localeCompare(b.first);
+    });
   // Answering a booking can leave fewer pages than the one being shown: stay on the last one.
   const pageCount = Math.max(1, Math.ceil(listed.length / PAGE_SIZE));
   const page = Math.min(pageNumber, pageCount);
@@ -157,6 +194,7 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
     <div className={styles.page}>
       <header className={styles.pageHead}>
         <div className={styles.headText}>
+          <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Schedule</h1>
           <p className={styles.sub}>
             {view === "agenda"
@@ -179,15 +217,27 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
           </button>
         </div>
         {view === "list" && (
+          <DashSearch
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setPageNumber(1);
+            }}
+            label="Search bookings"
+            placeholder="Search name, phone, date…"
+            resultCount={listed.length}
+          />
+        )}
+        {view === "list" && (
           <div className={styles.chips} role="group" aria-label="Show">
-            {RANGES.map((entry) => (
+            {FILTERS.map((entry) => (
               <button
                 key={entry.value}
                 type="button"
                 className={styles.chip}
-                aria-pressed={range === entry.value}
+                aria-pressed={filter === entry.value}
                 onClick={() => {
-                  setRange(entry.value);
+                  setFilter(entry.value);
                   setPageNumber(1);
                 }}
               >
@@ -204,7 +254,11 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
           <div className={`${styles.card} ${styles.empty}`}>
             <p className={styles.emptyTitle}>Nothing here</p>
             <p className={styles.emptyText}>
-              {range === "all" ? "Accepted bookings will appear here." : `No ${range} bookings.`} Press “Add booking” to put a work date on the agenda.
+              {query.trim()
+                ? `No booking matches “${query.trim()}”${filter === "all" ? "" : ` among the ${filter} ones`}. Try another name, phone number or date.`
+                : filter === "all"
+                  ? "Accepted bookings will appear here. Press “Add booking” to put a work date on the agenda."
+                  : `No ${filter} bookings${filter === "done" ? " yet" : ""}.`}
             </p>
           </div>
         ) : (
@@ -268,7 +322,7 @@ export default function ScheduleBoard({ today: serverToday, bookings }: Schedule
                 );
               }
 
-              // Blue while something on the day is still to do; otherwise green if any of it was done; red when all of it was canceled.
+              // Sand and ink while something on the day is still to do; otherwise green if any of it was done; red when all of it was canceled.
               const state = items.some((item) => item.state === "booked") ? "booked" : items.some((item) => item.state === "done") ? "done" : "canceled";
               return (
                 <button

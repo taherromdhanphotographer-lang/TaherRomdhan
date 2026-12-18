@@ -1,7 +1,7 @@
 /**
  * Types, labels and formatters shared by the two dashboards (studio and client). Nothing here is
- * secret, so client components may import it too. The store and the data access layer
- * (lib/db.ts, lib/dal.ts) are server-only.
+ * secret, so client components may import it too. The database stores (lib/store) and the data
+ * access layer (lib/dal.ts) are server-only.
  */
 
 import { DAY_CAPACITY } from "./availability";
@@ -31,24 +31,50 @@ export type WorkCategory = (typeof WORK_CATEGORIES)[number];
 export type ClientRecord = {
   id: string;
   name: string;
+  /** What the client types, with their access code, to sign in: lowercase and unique. Clients added before usernames existed have none, and sign in with their email. */
+  username?: string;
+  /** Empty for a client added with a username. Only the older clients have one. */
   email: string;
+  address?: string;
+  phone?: string;
+  /** The name of the collaboration, when the client is a collaborator. Empty when not. */
+  collab?: string;
+  /** No longer asked for when adding a client; the older clients keep theirs. */
   company: string;
   /** scrypt hash of the client's access code (see lib/secrets.ts). Never leaves the server. */
   codeHash: string;
   createdAt: string;
 };
 
-/** A client as the dashboards see it: everything except the access code's hash. */
-export type Client = Omit<ClientRecord, "codeHash">;
+/** A client as the dashboards see it: everything except the access code's hash. Fields an older client lacks are empty. */
+export type Client = Required<Omit<ClientRecord, "codeHash">>;
 
 /** Builds the safe view of a client field by field, so a new secret field can never leak by accident. */
 export const toClient = (record: ClientRecord): Client => ({
   id: record.id,
   name: record.name,
+  username: record.username ?? "",
   email: record.email,
+  address: record.address ?? "",
+  phone: record.phone ?? "",
+  collab: record.collab ?? "",
   company: record.company,
   createdAt: record.createdAt,
 });
+
+/** What a username can be: 3 to 32 characters, lowercase letters, digits, dots, dashes and underscores, starting with a letter or digit. */
+export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+
+/** A username to start from, made of a name: "Leïla Ben Salah" gives "leila.ben.salah". The studio can change it. */
+export function suggestUsername(name: string): string {
+  const words = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  return words.join(".").slice(0, 32).replace(/[._-]+$/, "");
+}
 
 export type WorkRecord = {
   id: string;
@@ -77,11 +103,30 @@ export type MediaItem = {
   label: string;
   /** The project it belongs to. */
   project: string;
+  /** The category of that project ("Weddings", "Portraits"...): the photographs are shown grouped by it. */
+  category: string;
+  /** What the file is called when it is downloaded: "Wedding Day, Hammamet - 03.jpg". */
+  fileName: string;
   /** "YYYY-MM-DD" */
   shotOn: string;
   /** The photographer's note on the project, shown with a video. May be empty. */
   note: string;
 };
+
+/** A client's photographs of one category, in the order they are shown. */
+export type PhotoGroup = { category: string; photos: MediaItem[] };
+
+/**
+ * The photographs grouped by the category of the work they are in. The categories come in the studio's own order
+ * (WORK_CATEGORIES), any other after them; inside a category the photographs keep the order they came in.
+ */
+export function groupPhotos(photos: MediaItem[]): PhotoGroup[] {
+  const groups = new Map<string, MediaItem[]>();
+  for (const photo of photos) groups.set(photo.category, [...(groups.get(photo.category) ?? []), photo]);
+  const known: string[] = WORK_CATEGORIES.filter((category) => groups.has(category));
+  const others = [...groups.keys()].filter((category) => !known.includes(category));
+  return [...known, ...others].map((category) => ({ category, photos: groups.get(category) ?? [] }));
+}
 
 /** Everything the studio has put in a work's gallery: photographs and videos. */
 export const mediaCount = (work: Pick<WorkRecord, "photos" | "videos">) => work.photos.length + (work.videos?.length ?? 0);
@@ -192,7 +237,7 @@ export type CollabRecord = {
 /** A collaboration as the studio stores it: the number on the page comes from its position in the list. */
 export type StoredCollaboration = Omit<Collaboration, "number">;
 
-/** A photograph or film the studio uploaded from its own computer. The file is in the uploads folder (lib/uploads.ts). */
+/** A photograph or film the studio uploaded from its own computer. Its row is in the `files` table, its bytes in the uploads folder (lib/uploads.ts). */
 export type UploadRecord = {
   id: string;
   /** Where it is served from, e.g. "/media/<id>.jpg". */
@@ -203,6 +248,8 @@ export type UploadRecord = {
   /** Its size in bytes. */
   size: number;
   createdAt: string;
+  /** A film's cover: a still taken from it when it was uploaded, kept in the uploads folder. Missing on a photograph, and on a film uploaded before covers existed. */
+  poster?: string;
 };
 
 /* -------------------------------------------------------------- Gallery */
@@ -246,33 +293,6 @@ export type ScheduleEvent = {
   notes: string;
   done: boolean;
   createdAt: string;
-};
-
-export type Db = {
-  clients: ClientRecord[];
-  works: WorkRecord[];
-  reservations: ReservationRecord[];
-  collabs: CollabRecord[];
-  /** The schedule. Missing in data saved before the schedule existed (lib/db.ts fills it in). */
-  events: ScheduleEvent[];
-  /**
-   * The collaborations on the public site, in order. Missing until the studio first edits them: the
-   * starting list in lib/content.ts is used until then (see lib/collaborations.ts).
-   */
-  collaborations?: StoredCollaboration[];
-  /**
-   * The categories of the collaborations (without "All"), in the order they are shown. Missing until the studio first
-   * edits them: the starting ones in lib/content.ts are used until then (see lib/collaborations.ts).
-   */
-  collabCategories?: string[];
-  /** Every photograph and film uploaded from the studio's computer, newest first. Missing until the first upload. */
-  uploads?: UploadRecord[];
-  /**
-   * The "Selected Photographs" gallery: categories, each with its projects, each with its
-   * photographs, all in order. Missing until the studio first edits it: the starting set in
-   * lib/content.ts is used until then (see lib/gallery.ts).
-   */
-  gallery?: StoredGalleryCategory[];
 };
 
 /* ------------------------------------------------------------ Formatting */

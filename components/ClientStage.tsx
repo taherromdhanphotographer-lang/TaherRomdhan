@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { signOutAction } from "@/app/login/actions";
 import { formatMonth } from "@/lib/availability";
-import type { MediaItem } from "@/lib/dashboard";
+import { groupPhotos, type MediaItem } from "@/lib/dashboard";
 import ClientPlayer from "./ClientPlayer";
 import PhotoDrift from "./PhotoDrift";
 import styles from "./ClientStage.module.css";
@@ -34,7 +34,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
  * Three pages, each reached from the one before and left through the bar at the top (or the browser's own Back):
  *  - "browse"  the first page: a tile for every video the client has; "See photos" and "Sign out" sit at its top right
  *  - "title"   one video: its picture, its name, and the Play and Download buttons
- *  - "photos"  all the photographs, to open full size and to download
+ *  - "photos"  the photographs, by category, to open full size and to download (one by one, a category, or all of them)
  * Play opens the full-screen player (ClientPlayer). The photographs also pass by slowly in the
  * background of the first two pages (PhotoDrift).
  */
@@ -47,6 +47,8 @@ export default function ClientStage({ brand, firstName, items }: Props) {
   const [playing, setPlaying] = useState<number | null>(null);
   const [photoAt, setPhotoAt] = useState<number | null>(null);
   const [facts, setFacts] = useState<Record<string, VideoFacts>>({});
+  // The category the photos page shows; "" is all of them.
+  const [category, setCategory] = useState("");
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -93,6 +95,12 @@ export default function ClientStage({ brand, firstName, items }: Props) {
 
   const video = videos[titleAt];
   const shown: View = view === "title" && !video ? "browse" : view;
+
+  // The photographs by category, and the ones the photos page shows now, in the order it shows them (what the viewer steps through).
+  const groups = groupPhotos(photos);
+  const active = groups.some((group) => group.category === category) ? category : "";
+  const visible = groups.filter((group) => !active || group.category === active);
+  const shownPhotos = visible.flatMap((group) => group.photos);
   const home = () => go({ view: "browse", titleAt });
 
   // A video's tile plays a few seconds while the mouse is over it. (Touch has no hover: a tap opens it.)
@@ -229,25 +237,67 @@ export default function ClientStage({ brand, firstName, items }: Props) {
                 Photos
               </h1>
               <span className={`mono ${styles.count}`}>{photos.length}</span>
+              {/* Every photograph, in a zip with a folder for each category. */}
+              <a className={`${styles.moreInfo} ${styles.photosAll}`} href="/client/download" download>
+                <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={18} />
+                Download all
+              </a>
             </div>
-            <ul className={styles.photoGrid}>
-              {photos.map((photo, index) => (
-                <li key={photo.src} className={styles.photoItem} style={{ "--i": index } as CSSProperties}>
-                  <button type="button" className={styles.photoButton} onClick={() => setPhotoAt(index)} aria-label={`Open photo ${index + 1} of ${photos.length}`}>
-                    <Image src={photo.src} alt={photo.label} fill sizes="(max-width: 720px) 46vw, (max-width: 1100px) 30vw, 260px" style={{ objectFit: "cover" }} priority={index < 6} />
+
+            {groups.length > 1 && (
+              <div className={styles.categories} role="group" aria-label="Show photos of">
+                <button type="button" className={styles.category} aria-pressed={active === ""} onClick={() => setCategory("")}>
+                  All <span className={styles.categoryCount}>{photos.length}</span>
+                </button>
+                {groups.map((group) => (
+                  <button key={group.category} type="button" className={styles.category} aria-pressed={active === group.category} onClick={() => setCategory(group.category)}>
+                    {group.category} <span className={styles.categoryCount}>{group.photos.length}</span>
                   </button>
-                  <a className={styles.photoSave} href={photo.src} download aria-label={`Download photo ${index + 1}`}>
-                    <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={18} />
-                  </a>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            )}
+
+            {visible.map((group, groupIndex) => {
+              // Where the category's first photograph is in the list the viewer steps through.
+              const start = visible.slice(0, groupIndex).reduce((total, earlier) => total + earlier.photos.length, 0);
+              return (
+                <section key={group.category} className={styles.group} aria-labelledby={`category-${groupIndex}`}>
+                  <div className={styles.groupHead}>
+                    <h2 id={`category-${groupIndex}`} className={styles.groupTitle}>
+                      {group.category}
+                    </h2>
+                    <span className={`mono ${styles.count}`}>{group.photos.length}</span>
+                    {groups.length > 1 && (
+                      <a className={styles.groupSave} href={`/client/download?category=${encodeURIComponent(group.category)}`} download>
+                        <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={16} />
+                        Download {group.category}
+                      </a>
+                    )}
+                  </div>
+                  <ul className={styles.photoGrid}>
+                    {group.photos.map((photo, position) => {
+                      const index = start + position;
+                      return (
+                        <li key={photo.src} className={styles.photoItem} style={{ "--i": position } as CSSProperties}>
+                          <button type="button" className={styles.photoButton} onClick={() => setPhotoAt(index)} aria-label={`Open photo ${position + 1} of ${group.photos.length}, ${group.category}`}>
+                            <Image src={photo.src} alt={photo.label} fill sizes="(max-width: 720px) 46vw, (max-width: 1100px) 30vw, 260px" style={{ objectFit: "cover" }} priority={index < 6} />
+                          </button>
+                          <a className={styles.photoSave} href={photo.src} download={photo.fileName} aria-label={`Download photo ${position + 1}, ${group.category}`}>
+                            <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={18} />
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
           </div>
         </section>
       )}
 
       <ClientPlayer videos={videos} index={playing} onChange={setPlaying} onClose={() => setPlaying(null)} />
-      <PhotoViewer photos={photos} index={photoAt} onChange={setPhotoAt} onClose={() => setPhotoAt(null)} />
+      <PhotoViewer photos={shownPhotos} index={photoAt} onChange={setPhotoAt} onClose={() => setPhotoAt(null)} />
     </div>
   );
 }
@@ -294,7 +344,7 @@ function TitlePage({ video, facts, headingRef, topBar, onFacts, onPlay }: TitleP
               </svg>
               Play
             </button>
-            <a className={styles.moreInfo} href={video.src} download>
+            <a className={styles.moreInfo} href={video.src} download={video.fileName}>
               <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={18} />
               Download
             </a>
@@ -365,9 +415,9 @@ function PhotoViewer({ photos, index, onChange, onClose }: PhotoViewerProps) {
               <Icon path="M6 6l12 12M18 6 6 18" size={24} />
             </button>
             <p className={`mono ${styles.viewerCount}`} aria-live="polite">
-              {index + 1} / {photos.length}
+              {photo.category} · {index + 1} / {photos.length}
             </p>
-            <a className={styles.viewerButton} href={photo.src} download aria-label="Download this photo">
+            <a className={styles.viewerButton} href={photo.src} download={photo.fileName} aria-label="Download this photo">
               <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={22} />
             </a>
           </div>

@@ -28,6 +28,8 @@ import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import order from "./CollabManager.module.css";
 import picker from "./WorksManager.module.css";
+import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
+import { checkFile, uploadFile } from "./uploadFile";
 
 /**
  * The "Selected Photographs" gallery, in three levels: categories (the tabs), the projects in each
@@ -94,7 +96,7 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
           <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Gallery</h1>
           <p className={styles.sub}>
-            The “Selected Photographs” on your home page. Add a category (a tab), put projects in it, and choose the photographs of each project.
+            The “Selected Photographs” on your home page. Add a category (a tab), put projects in it, and upload the photographs of each project: every project has its own.
             The order here is the order visitors see, and every change appears on the site straight away.
           </p>
           {categories.length > 0 && (
@@ -160,7 +162,7 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
               </div>
 
               {category.projects.length === 0 ? (
-                <p className={local.noProjects}>Add the first project of this category: a title and its photographs.</p>
+                <p className={local.noProjects}>Add the first project of this category: a title and its own photographs.</p>
               ) : (
                 <ol className={local.projects}>
                   {category.projects.map((project, position) => (
@@ -276,7 +278,7 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
         onClose={() => setEditingProject(null)}
         wide
         title={editingProject?.project ? "Edit project" : "Add a project"}
-        description="The title, the category it is in, and its photographs. The first photograph is the cover on the gallery card."
+        description="The title, the category it is in, and this project's own photographs. Upload them here; the first one is the cover on the gallery card."
       >
         {editingProject && (
           <ProjectForm
@@ -392,19 +394,17 @@ function ProjectForm({
   onClose: () => void;
 }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveGalleryProjectAction, null);
-  // The photographs of the project, in order: the first is the cover.
+  // This project's own photographs, in order: the first is the cover. Nothing from any other project is offered here; what is
+  // uploaded in this form goes into this project.
   const [photos, setPhotos] = useState<string[]>(project?.images.map((image) => image.src) ?? []);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [note, setNote] = useState("");
+  const sending = transfers.some((transfer) => !transfer.error);
 
   const close = useEffectEvent(onClose);
   useEffect(() => {
     if (result?.ok) close();
   }, [result]);
-
-  const toggle = (src: string) =>
-    setPhotos((current) => {
-      if (current.includes(src)) return current.filter((entry) => entry !== src);
-      return current.length >= MAX_IMAGES ? current : [...current, src];
-    });
 
   const shift = (index: number, by: -1 | 1) =>
     setPhotos((current) => {
@@ -413,7 +413,41 @@ function ProjectForm({
       return next;
     });
 
-  const remove = (src: string) => setPhotos((current) => current.filter((entry) => entry !== src));
+  const remove = (src: string) => {
+    setNote("");
+    setPhotos((current) => current.filter((entry) => entry !== src));
+  };
+
+  const change = (key: string, update: Partial<Transfer> | null) =>
+    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
+
+  /** Sends the photographs one after the other. Each one that arrives is added to this project, until it is full. */
+  const send = async (files: File[]) => {
+    let room = MAX_IMAGES - photos.length;
+    setNote("");
+    for (const file of files) {
+      const key = crypto.randomUUID();
+      const problem = checkFile(file, "image");
+      if (problem) {
+        setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0, error: problem }]);
+        continue;
+      }
+      // Stop before sending a photograph there is no room for, rather than upload it and leave it unused.
+      if (room <= 0) {
+        setNote(`A project can show ${MAX_IMAGES} photographs at most. Take one out to add another.`);
+        break;
+      }
+      setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0 }]);
+      try {
+        const upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
+        room -= 1;
+        setPhotos((current) => (current.length >= MAX_IMAGES ? current : [...current, upload.src]));
+        change(key, null);
+      } catch (error) {
+        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+      }
+    }
+  };
 
   return (
     <form
@@ -459,14 +493,14 @@ function ProjectForm({
         </div>
       </div>
 
-      {photos.length > 0 && (
-        <div className={local.chosenBlock}>
-          <p className="mono eyebrow">
-            In this project{" "}
-            <span style={{ textTransform: "none", opacity: 0.7 }}>
-              · {photos.length} of {MAX_IMAGES}, in the order visitors see them
-            </span>
-          </p>
+      <fieldset className={picker.picker}>
+        <legend className="mono eyebrow">
+          Photographs{" "}
+          <span style={{ textTransform: "none", opacity: 0.7 }}>
+            · {photos.length} of {MAX_IMAGES}, in the order visitors see them; the first is the cover
+          </span>
+        </legend>
+        {photos.length > 0 ? (
           <ol className={local.chosen}>
             {photos.map((src, index) => (
               <li key={src} className={local.chosenItem}>
@@ -498,32 +532,14 @@ function ProjectForm({
               </li>
             ))}
           </ol>
-        </div>
-      )}
-
-      <fieldset className={picker.picker}>
-        <legend className="mono eyebrow">
-          Photo library{" "}
-          <span style={{ textTransform: "none", opacity: 0.7 }}>· tap a photograph to add it to the project, tap again to take it out</span>
-        </legend>
-        <ul className={picker.thumbs}>
-          {PHOTO_LIBRARY.map((photo) => {
-            const position = photos.indexOf(photo.src);
-            return (
-              <li key={photo.src}>
-                <button type="button" className={picker.thumb} aria-pressed={position !== -1} aria-label={photo.alt} onClick={() => toggle(photo.src)}>
-                  <Image src={photo.src} alt="" fill sizes="110px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
-                  {position !== -1 && (
-                    <span className={`mono ${picker.order}`} aria-hidden="true">
-                      {position === 0 ? "Cover" : position + 1}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        ) : (
+          <p className={picker.fieldHint}>No photographs yet. Upload the first one: it becomes the cover.</p>
+        )}
+        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={send} />
+        <Transfers transfers={transfers} onDismiss={(key) => change(key, null)} />
       </fieldset>
+
+      <UploadNote text={note} />
 
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>
@@ -535,8 +551,8 @@ function ProjectForm({
         <button type="button" className={styles.btn} onClick={onClose}>
           Cancel
         </button>
-        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending}>
-          {pending ? "Saving…" : project ? "Save changes" : "Add project"}
+        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending || sending}>
+          {pending ? "Saving…" : sending ? "Uploading…" : project ? "Save changes" : "Add project"}
         </button>
       </div>
     </form>

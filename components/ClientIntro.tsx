@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import ClientLoader from "./ClientLoader";
 
-/** How long the spinner screen stays up, and how long its fade-out takes (see ClientLoader.module.css). */
+/** How long the loading screen stays up, and how long its fade-out takes (see ClientLoader.module.css). */
 const SHOW_MS = 1400;
 const FADE_MS = 750;
 
 /**
- * The spinner screen that covers the client's gallery on the first load. While it is up, the page
+ * The loading screen that covers the client's gallery on the first load. While it is up, the page
  * root carries data-intro="on" (ClientStage holds its content back until it is gone); then the screen
  * fades out and removes itself. If these scripts never run, ClientLoader fades out on its own.
  */
-export default function ClientIntro() {
+export default function ClientIntro({ brand }: { brand: string }) {
   const [phase, setPhase] = useState<"showing" | "leaving" | "gone">("showing");
 
   useEffect(() => {
@@ -31,5 +31,5 @@ export default function ClientIntro() {
   }, []);
 
   if (phase === "gone") return null;
-  return <ClientLoader leaving={phase === "leaving"} failsafe />;
+  return <ClientLoader brand={brand} leaving={phase === "leaving"} failsafe />;
 }

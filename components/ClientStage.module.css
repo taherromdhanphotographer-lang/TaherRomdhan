@@ -696,6 +696,112 @@ button.logo {
   color: var(--sand);
 }
 
+/* "Download all", at the end of the heading's row. */
+.photosAll {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 10px 22px;
+}
+
+/* The categories: a pill for each, and one for all of them. */
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: clamp(20px, 4vh, 36px);
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.category:hover {
+  border-color: var(--c-line-sand);
+  background: var(--c-surface-hover);
+}
+
+.category:focus-visible {
+  outline: 2px solid var(--sand);
+  outline-offset: 2px;
+}
+
+.category[aria-pressed="true"] {
+  border-color: var(--sand);
+  background: var(--sand);
+  color: var(--ink);
+}
+
+.categoryCount {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+/* One category: its name, how many photographs it has, the way to download them all, and the photographs. */
+.group + .group {
+  margin-top: clamp(36px, 7vh, 68px);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin-bottom: clamp(14px, 2.4vh, 22px);
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(24px, 2.8vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--c-text);
+}
+
+.groupSave {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.groupSave:hover {
+  border-color: var(--c-line-sand);
+  background: var(--c-surface-hover);
+}
+
 .photoGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 18vw, 250px), 1fr));
@@ -932,6 +1038,20 @@ button.logo {
   .photoGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+
+  .photosHead {
+    flex-wrap: wrap;
+  }
+
+  /* On a phone the button has a row of its own, as wide as the page. */
+  .photosAll {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+
+  .groupSave {
+    margin-left: 0;
   }
 
   .photoButton {

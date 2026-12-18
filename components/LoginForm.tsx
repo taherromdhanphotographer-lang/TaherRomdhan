@@ -12,6 +12,7 @@ type LoginFormProps = {
   demo?: { email: string; code: string };
 };
 
+const USER_ICON = "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z";
 const MAIL_ICON = "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm18 2-10 7L2 6";
 const LOCK_ICON = "M7 11V7a5 5 0 0 1 10 0v4M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z";
 const KEY_ICON = "m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4";
@@ -36,25 +37,63 @@ function Icon({ path, size = 20 }: { path: string; size?: number }) {
   );
 }
 
-const COPY: Record<Role, { secret: string; placeholder: string; autoComplete: string; type: string; icon: string }> = {
-  client: { secret: "Access code", placeholder: "XXXXX-XXXXX", autoComplete: "one-time-code", type: "text", icon: KEY_ICON },
-  admin: { secret: "Password", placeholder: "Your studio password", autoComplete: "current-password", type: "password", icon: LOCK_ICON },
+const COPY: Record<
+  Role,
+  {
+    /** The first field: a client's username, the studio's email. */
+    login: string;
+    loginPlaceholder: string;
+    loginType: string;
+    loginAutoComplete: string;
+    loginIcon: string;
+    secret: string;
+    placeholder: string;
+    autoComplete: string;
+    type: string;
+    icon: string;
+  }
+> = {
+  client: {
+    login: "Username",
+    // A client added before usernames existed signs in with their email: it is accepted in the same field.
+    loginPlaceholder: "your username or email",
+    loginType: "text",
+    loginAutoComplete: "username",
+    loginIcon: USER_ICON,
+    secret: "Access code",
+    placeholder: "XXXXX-XXXXX",
+    autoComplete: "one-time-code",
+    type: "text",
+    icon: KEY_ICON,
+  },
+  admin: {
+    login: "Email",
+    loginPlaceholder: "you@example.com",
+    loginType: "email",
+    loginAutoComplete: "email",
+    loginIcon: MAIL_ICON,
+    secret: "Password",
+    placeholder: "Your studio password",
+    autoComplete: "current-password",
+    type: "password",
+    icon: LOCK_ICON,
+  },
 };
 
 export default function LoginForm({ initialRole, demo }: LoginFormProps) {
   const uid = useId();
   const [role, setRole] = useState<Role>(initialRole);
   // Filling in the demo client remounts the inputs with these as their starting values.
-  const [prefill, setPrefill] = useState<{ email: string; secret: string } | null>(null);
+  const [prefill, setPrefill] = useState<{ login: string; secret: string } | null>(null);
   const [state, action, pending] = useActionState<LoginState, FormData>(signInAction, {
     role: initialRole,
-    email: "",
+    login: "",
     error: null,
   });
 
   const copy = COPY[role];
-  // After a failed attempt the field keeps the email that was typed, not the password or code.
-  const email = prefill?.email ?? state.email;
+  // After a failed attempt the field keeps the username (or email) that was typed, not the password or code.
+  const login = prefill?.login ?? state.login;
   const error = state.role === role ? state.error : null;
 
   return (
@@ -68,7 +107,7 @@ export default function LoginForm({ initialRole, demo }: LoginFormProps) {
           {role === "client" ? "Welcome back" : "Studio sign in"}
         </h1>
         <p className={styles.hint}>
-          {role === "client" ? "Sign in with the email and access code Taher sent you." : "For the photographer only."}
+          {role === "client" ? "Sign in with the username and access code Taher sent you." : "For the photographer only."}
         </p>
       </div>
 
@@ -92,23 +131,25 @@ export default function LoginForm({ initialRole, demo }: LoginFormProps) {
       </div>
 
       <div className={styles.field}>
-        <label htmlFor={`${uid}-email`} className="mono eyebrow">
-          Email
+        <label htmlFor={`${uid}-login`} className="mono eyebrow">
+          {copy.login}
         </label>
         <div className={styles.inputWrap}>
           <span className={styles.inputIcon} aria-hidden="true">
-            <Icon path={MAIL_ICON} size={18} />
+            <Icon path={copy.loginIcon} size={18} />
           </span>
           <input
-            key={`email-${prefill ? "demo" : "typed"}-${role}`}
-            id={`${uid}-email`}
-            name="email"
+            key={`login-${prefill ? "demo" : "typed"}-${role}`}
+            id={`${uid}-login`}
+            name="login"
             className={styles.control}
-            type="email"
-            autoComplete="email"
+            type={copy.loginType}
+            autoComplete={copy.loginAutoComplete}
+            autoCapitalize="none"
+            spellCheck={false}
             maxLength={200}
-            defaultValue={email}
-            placeholder="you@example.com"
+            defaultValue={login}
+            placeholder={copy.loginPlaceholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${uid}-error` : undefined}
           />
@@ -162,7 +203,7 @@ export default function LoginForm({ initialRole, demo }: LoginFormProps) {
           <button
             type="button"
             className={styles.demoButton}
-            onClick={() => setPrefill({ email: demo.email, secret: demo.code })}
+            onClick={() => setPrefill({ login: demo.email, secret: demo.code })}
           >
             Fill in the demo client
           </button>

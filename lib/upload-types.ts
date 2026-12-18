@@ -5,6 +5,9 @@
 
 export type UploadKind = "image" | "video";
 
+/** Whose a file is: one client's own work (the studio uploads it for them), or the public site's (collaborations and gallery). */
+export type UploadScope = { client: string } | "site";
+
 /** The type the browser reports for a file, the extension it is kept under, and what it is. */
 export const UPLOAD_TYPES: Record<string, { ext: string; kind: UploadKind }> = {
   "image/jpeg": { ext: "jpg", kind: "image" },

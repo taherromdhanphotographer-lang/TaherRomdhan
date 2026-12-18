@@ -3,21 +3,28 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { MAX_BOOKING_DAYS, formatShortDates, parseISO, rangeDays } from "@/lib/availability";
 import { requireAdmin } from "@/lib/auth";
-import { COLLABORATIONS_TAG, storedCollabCategories, storedCollaborations } from "@/lib/collaborations";
+import { COLLABORATIONS_TAG } from "@/lib/collaborations";
 import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
-import {
-  RESERVATION_STATUSES,
-  STAGE_IDS,
-  WORK_CATEGORIES,
-  mediaCount,
-  type StageId,
-  type WorkCategory,
-  type WorkRecord,
-} from "@/lib/dashboard";
-import { addReservation, mutateDb, newId, readDb, updateReservationStatus } from "@/lib/db";
+import { RESERVATION_STATUSES, STAGE_IDS, USERNAME_PATTERN, WORK_CATEGORIES, type StageId, type WorkCategory } from "@/lib/dashboard";
 import { poseById } from "@/lib/poses";
-import { isValidAddress, isValidEmail, isValidPhone } from "@/lib/booking";
+import { isValidAddress, isValidPhone } from "@/lib/booking";
 import { generateAccessCode, hashSecret, normalizeCode } from "@/lib/secrets";
+import { createClientRecord, deleteClientRecord, setClientCode } from "@/lib/store/clients";
+import { sourceIds } from "@/lib/store/files";
+import { addReservation, setReservationDone as markReservationDone, updateReservationStatus } from "@/lib/store/reservations";
+import {
+  MAX_COLLAB_CATEGORIES,
+  addCollabCategory,
+  deleteCollabCategory,
+  deleteCollaboration,
+  listCollabCategories,
+  moveCollaboration,
+  renameCollabCategory,
+  saveCollaboration,
+  type CategoryOutcome,
+} from "@/lib/store/site";
+import { deleteWork, saveWork } from "@/lib/store/works";
+import { purgeStorage } from "@/lib/uploads";
 
 /**
  * Everything the studio can change. Each action starts by checking that the caller is signed in as
@@ -26,12 +33,13 @@ import { generateAccessCode, hashSecret, normalizeCode } from "@/lib/secrets";
  */
 
 export type FormResult =
-  | { ok: true; message: string; /** A new access code, shown to the studio once. */ code?: string; clientName?: string; clientEmail?: string }
+  | { ok: true; message: string; /** A new access code, shown to the studio once. */ code?: string; clientName?: string; clientUsername?: string; clientEmail?: string }
   | { ok: false; error: string }
   | null;
 
 const PHOTO_SRC = new Set<string>(PHOTO_LIBRARY.map((photo) => photo.src));
 const VIDEO_SRC = new Set<string>(VIDEO_LIBRARY.map((video) => video.src));
+const NO_LIBRARY: ReadonlySet<string> = new Set();
 const MAX_PHOTOS = 40;
 const MAX_VIDEOS = 20;
 
@@ -57,28 +65,37 @@ export async function setReservationStatus(formData: FormData) {
 
 /* ------------------------------------------------------------- Clients */
 
+/**
+ * Adds a client: who they are (name, address, phone), the username they sign in with, and the name of their collaboration when
+ * they are a collaborator. The access code that goes with the username is made here and returned once: only its hash is kept.
+ */
 export async function createClientAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
   await requireAdmin();
   const name = field(formData, "name");
-  const email = field(formData, "email").toLowerCase();
-  const company = field(formData, "company");
+  const username = field(formData, "username").toLowerCase();
+  const address = field(formData, "address");
+  const phone = field(formData, "phone");
+  // The name of the collaboration only counts when the client is marked as a collaborator.
+  const isCollab = formData.get("isCollab") === "on";
+  const collab = isCollab ? field(formData, "collab") : "";
 
   if (!name || name.length > 120) return { ok: false, error: "Enter the client's name." };
-  if (!isValidEmail(email) || email.length > 200) return { ok: false, error: "Enter a valid email address." };
-  if (company.length > 120) return { ok: false, error: "That company name is too long." };
+  if (!USERNAME_PATTERN.test(username)) {
+    return { ok: false, error: "Choose a username of 3 to 32 characters: letters, numbers, dots, dashes or underscores." };
+  }
+  if (!isValidAddress(address)) return { ok: false, error: "Enter the client's address." };
+  if (!isValidPhone(phone)) return { ok: false, error: "Enter a phone number, with the country code if it is abroad." };
+  if (isCollab && (!collab || collab.length > 120)) return { ok: false, error: "Enter the name of the collaboration (120 characters at most)." };
 
   const code = generateAccessCode();
   const codeHash = hashSecret(normalizeCode(code));
 
-  const created = await mutateDb((db) => {
-    if (db.clients.some((client) => client.email.toLowerCase() === email)) return false;
-    db.clients.push({ id: newId(), name, email, company, codeHash, createdAt: new Date().toISOString() });
-    return true;
-  });
-  if (!created) return { ok: false, error: "A client with that email already exists." };
+  // A username is one person's: the same name in another case is the same name. (An older client's email can be typed in the same field.)
+  const created = await createClientRecord({ name, username, address, phone, collab, codeHash });
+  if (created === "taken") return { ok: false, error: "That username is already taken. Try another." };
 
   refresh();
-  return { ok: true, message: "Client created.", code, clientName: name, clientEmail: email };
+  return { ok: true, message: "Client created.", code, clientName: name, clientUsername: username };
 }
 
 export async function resetClientCodeAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
@@ -87,52 +104,29 @@ export async function resetClientCodeAction(_previous: FormResult, formData: For
   const code = generateAccessCode();
   const codeHash = hashSecret(normalizeCode(code));
 
-  const client = await mutateDb((db) => {
-    const found = db.clients.find((candidate) => candidate.id === id);
-    if (!found) return null;
-    found.codeHash = codeHash;
-    return { name: found.name, email: found.email };
-  });
+  const client = await setClientCode(id, codeHash);
   if (!client) return { ok: false, error: "That client no longer exists." };
 
   // The old code stops working at once; signed-in sessions are unaffected until they expire.
   refresh();
-  return { ok: true, message: "New access code created.", code, clientName: client.name, clientEmail: client.email };
+  return { ok: true, message: "New access code created.", code, clientName: client.name, clientUsername: client.username ?? "", clientEmail: client.email };
 }
 
-/** Removes the client and every work that belongs to them. */
+/** Removes the client and every work and file that belongs to them. */
 export async function deleteClientAction(formData: FormData) {
   await requireAdmin();
-  const id = field(formData, "id");
-  await mutateDb((db) => {
-    db.clients = db.clients.filter((client) => client.id !== id);
-    db.works = db.works.filter((work) => work.clientId !== id);
-  });
+  await deleteClientRecord(field(formData, "id"));
+  await purgeStorage();
   refresh();
 }
 
 /* --------------------------------------------------------------- Works */
 
-/** Moves a work to a stage and keeps the delivery date in step with it. */
-function applyStage(work: WorkRecord, stage: StageId) {
-  work.stage = stage;
-  if (stage === "delivered") work.deliveredOn ??= new Date().toISOString().slice(0, 10);
-  else work.deliveredOn = null;
-}
-
-export async function setWorkStage(formData: FormData) {
-  await requireAdmin();
-  const id = field(formData, "id");
-  const stage = oneOf(field(formData, "stage"), STAGE_IDS as readonly StageId[]);
-  if (!stage) return;
-  await mutateDb((db) => {
-    const work = db.works.find((candidate) => candidate.id === id);
-    // A gallery cannot be "delivered" with nothing in it.
-    if (work && (stage !== "delivered" || mediaCount(work) > 0)) applyStage(work, stage);
-  });
-  refresh();
-}
-
+/**
+ * Creates a client's work (no `id`) or changes one (with its `id`): its title, the photographs and films in it (this work's own:
+ * ones from the library, or ones the studio uploaded), the note, and where the job stands. `intent` is which button was pressed:
+ * "done" delivers the work (it needs something in it), "reopen" takes a delivered work back to editing, and anything else just saves.
+ */
 export async function saveWorkAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
   await requireAdmin();
   const id = field(formData, "id");
@@ -140,7 +134,10 @@ export async function saveWorkAction(_previous: FormResult, formData: FormData):
   const title = field(formData, "title");
   const category = oneOf(field(formData, "category"), WORK_CATEGORIES as readonly WorkCategory[]);
   const shotOn = field(formData, "shotOn");
-  const stage = oneOf(field(formData, "stage"), STAGE_IDS as readonly StageId[]);
+  const intent = field(formData, "intent");
+  let stage = oneOf(field(formData, "stage"), STAGE_IDS as readonly StageId[]);
+  if (intent === "done") stage = "delivered";
+  else if (intent === "reopen" && stage === "delivered") stage = "editing";
   const note = field(formData, "note");
   const photos = [...new Set(formData.getAll("photos").map(String))];
   const videos = [...new Set(formData.getAll("videos").map(String))];
@@ -150,56 +147,45 @@ export async function saveWorkAction(_previous: FormResult, formData: FormData):
   if (!stage) return { ok: false, error: "Choose a stage." };
   if (!parseISO(shotOn)) return { ok: false, error: "Enter the date of the session." };
   if (note.length > 1500) return { ok: false, error: "The note is too long (1,500 characters at most)." };
-  if (photos.length > MAX_PHOTOS || photos.some((src) => !PHOTO_SRC.has(src))) {
-    return { ok: false, error: "One of the selected photos is not available." };
-  }
-  if (videos.length > MAX_VIDEOS || videos.some((src) => !VIDEO_SRC.has(src))) {
-    return { ok: false, error: "One of the selected videos is not available." };
-  }
+  if (photos.length > MAX_PHOTOS) return { ok: false, error: `A work can hold ${MAX_PHOTOS} photographs at most.` };
+  if (videos.length > MAX_VIDEOS) return { ok: false, error: `A work can hold ${MAX_VIDEOS} films at most.` };
   if (stage === "delivered" && photos.length + videos.length === 0) {
-    return { ok: false, error: "Add at least one photo or video before marking the work as delivered." };
+    return { ok: false, error: "Add at least one photograph or film: a work that is done cannot be empty." };
   }
 
-  const outcome = await mutateDb((db) => {
-    if (!db.clients.some((client) => client.id === clientId)) return "no-client" as const;
-    if (id) {
-      const work = db.works.find((candidate) => candidate.id === id);
-      if (!work) return "no-work" as const;
-      Object.assign(work, { clientId, title, category, shotOn, note, photos, videos });
-      applyStage(work, stage);
-    } else {
-      const work: WorkRecord = {
-        id: newId(),
-        clientId,
-        title,
-        category,
-        shotOn,
-        stage,
-        note,
-        photos,
-        videos,
-        createdAt: new Date().toISOString(),
-        deliveredOn: null,
-      };
-      applyStage(work, stage);
-      db.works.unshift(work);
+  // A file is one from the library, or one the studio uploaded for this client. The database refuses another client's file,
+  // one that is not finished, and one of the wrong kind, however the form was filled.
+  const photoIds = await sourceIds(photos, "image", PHOTO_SRC);
+  if (!photoIds) return { ok: false, error: "One of the photographs is not available. Upload it again." };
+  const filmIds = await sourceIds(videos, "video", VIDEO_SRC);
+  if (!filmIds) return { ok: false, error: "One of the films is not available. Upload it again." };
+
+  const outcome = await saveWork({ id: id || null, clientId, title, category, shotOn, stage, note, photos: photoIds, films: filmIds });
+  if (!outcome.ok) {
+    switch (outcome.reason) {
+      case "no_client":
+        return { ok: false, error: "That client no longer exists." };
+      case "no_work":
+        return { ok: false, error: "That work no longer exists." };
+      case "photo_unavailable":
+        return { ok: false, error: "One of the photographs is not available. Upload it again." };
+      case "film_unavailable":
+        return { ok: false, error: "One of the films is not available. Upload it again." };
+      case "empty":
+        return { ok: false, error: "Add at least one photograph or film: a work that is done cannot be empty." };
     }
-    return "ok" as const;
-  });
+  }
 
-  if (outcome === "no-client") return { ok: false, error: "Choose which client this work is for." };
-  if (outcome === "no-work") return { ok: false, error: "That work no longer exists." };
-
+  // Files the work no longer holds are gone from the database: delete them from the disk too.
+  await purgeStorage();
   refresh();
-  return { ok: true, message: id ? "Work updated." : "Work created." };
+  return { ok: true, message: stage === "delivered" ? "Work marked as done." : id ? "Work saved." : "Work created." };
 }
 
 export async function deleteWorkAction(formData: FormData) {
   await requireAdmin();
-  const id = field(formData, "id");
-  await mutateDb((db) => {
-    db.works = db.works.filter((work) => work.id !== id);
-  });
+  await deleteWork(field(formData, "id"));
+  await purgeStorage();
   refresh();
 }
 
@@ -238,91 +224,59 @@ export async function saveCollaborationAction(_previous: FormResult, formData: F
 
   if (!title || title.length > 80) return { ok: false, error: "Give the collaboration a title (80 characters at most)." };
   if (!partner || partner.length > 80) return { ok: false, error: "Who was it made with? (80 characters at most)" };
-  const stored = await readDb();
-  if (!category || !storedCollabCategories(stored).includes(category)) return { ok: false, error: "Choose a category from the list." };
+  if (!category || !(await listCollabCategories()).includes(category)) return { ok: false, error: "Choose a category from the list." };
   if (!/^\d{4}$/.test(year)) return { ok: false, error: "Enter the year as four digits, for example 2026." };
   if (!summary || summary.length > 220) return { ok: false, error: "Add a short description (220 characters at most)." };
   if (sources.length === 0) return { ok: false, error: "Choose at least one photograph. The first one is the cover." };
+  if (sources.length > MAX_COLLAB_PHOTOS) return { ok: false, error: "One of the selected photographs is not available." };
+  if (filmSources.length > MAX_COLLAB_VIDEOS) return { ok: false, error: `Choose up to ${MAX_COLLAB_VIDEOS} films, from the files you uploaded.` };
+
   // A photograph is one from the library, or one the studio uploaded; a film is one it uploaded.
-  const uploaded = stored.uploads ?? [];
-  const uploadedImages = new Set(uploaded.filter((upload) => upload.kind === "image").map((upload) => upload.src));
-  const uploadedFilms = new Set(uploaded.filter((upload) => upload.kind === "video").map((upload) => upload.src));
-  if (sources.length > MAX_COLLAB_PHOTOS || sources.some((src) => !PHOTO_BY_SRC.has(src) && !uploadedImages.has(src))) {
-    return { ok: false, error: "One of the selected photographs is not available." };
-  }
-  if (filmSources.length > MAX_COLLAB_VIDEOS || filmSources.some((src) => !uploadedFilms.has(src))) {
-    return { ok: false, error: `Choose up to ${MAX_COLLAB_VIDEOS} films, from the files you uploaded.` };
-  }
+  const photoIds = await sourceIds(sources, "image", PHOTO_SRC);
+  if (!photoIds) return { ok: false, error: "One of the selected photographs is not available." };
+  const filmIds = await sourceIds(filmSources, "video", NO_LIBRARY);
+  if (!filmIds) return { ok: false, error: `Choose up to ${MAX_COLLAB_VIDEOS} films, from the files you uploaded.` };
 
   // A photograph from the library has its own description. One that was uploaded has none, so the collaboration describes it.
-  const images = sources.map((src, index) => ({ src, alt: PHOTO_BY_SRC.get(src)?.alt ?? `${title} with ${partner}, photograph ${index + 1}` }));
-  const videos = filmSources.map((src, index) => ({ src, title: `${title} with ${partner}, film${filmSources.length > 1 ? ` ${index + 1}` : ""}` }));
+  const images = sources.map((src, index) => ({ fileId: photoIds[index], alt: PHOTO_BY_SRC.get(src)?.alt ?? `${title} with ${partner}, photograph ${index + 1}` }));
+  const videos = filmSources.map((_src, index) => ({ fileId: filmIds[index], title: `${title} with ${partner}, film${filmSources.length > 1 ? ` ${index + 1}` : ""}` }));
 
-  const outcome = await mutateDb((db) => {
-    // The first change turns the starting list into the studio's own.
-    const list = (db.collaborations ??= storedCollaborations(db));
-    if (id) {
-      const entry = list.find((candidate) => candidate.slug === id);
-      if (!entry) return "missing" as const;
-      Object.assign(entry, { title, partner, category, year, summary, src: images[0].src, alt: images[0].alt, images, videos });
-    } else {
-      const base = slugify(title);
-      let slug = base;
-      for (let n = 2; list.some((candidate) => candidate.slug === slug); n++) slug = `${base}-${n}`;
-      // The newest goes first, like the page has always shown them. The studio can move it afterwards.
-      list.unshift({
-        slug,
-        partner,
-        title,
-        category,
-        year,
-        location: "",
-        role: "",
-        summary,
-        story: [],
-        deliverables: [],
-        credits: [],
-        src: images[0].src,
-        alt: images[0].alt,
-        images,
-        videos,
-      });
+  // On the page a collaboration is known by its address (its slug), which the studio's lists use as its id.
+  const outcome = await saveCollaboration(id || null, slugify(title), { title, partner, category, year, summary, images, videos });
+  if (!outcome.ok) {
+    switch (outcome.reason) {
+      case "no_collab":
+        return { ok: false, error: "That collaboration no longer exists." };
+      case "no_category":
+        return { ok: false, error: "Choose a category from the list." };
+      case "no_images":
+        return { ok: false, error: "Choose at least one photograph. The first one is the cover." };
+      case "file_unavailable":
+        return { ok: false, error: "One of the selected files is not available. Upload it again." };
     }
-    return "ok" as const;
-  });
+  }
 
-  if (outcome === "missing") return { ok: false, error: "That collaboration no longer exists." };
+  await purgeStorage();
   collaborationsChanged();
   return { ok: true, message: id ? "Collaboration updated." : "Collaboration added." };
 }
 
 export async function deleteCollaborationAction(formData: FormData) {
   await requireAdmin();
-  const id = field(formData, "id");
-  await mutateDb((db) => {
-    db.collaborations = storedCollaborations(db).filter((entry) => entry.slug !== id);
-  });
+  await deleteCollaboration(field(formData, "id"));
+  await purgeStorage();
   collaborationsChanged();
 }
 
 /** Moves one collaboration a place up or down: the order here is the order on the public page. */
 export async function moveCollaborationAction(formData: FormData) {
   await requireAdmin();
-  const id = field(formData, "id");
-  const by = field(formData, "direction") === "up" ? -1 : 1;
-  await mutateDb((db) => {
-    const list = (db.collaborations ??= storedCollaborations(db));
-    const from = list.findIndex((entry) => entry.slug === id);
-    const to = from + by;
-    if (from === -1 || to < 0 || to >= list.length) return;
-    [list[from], list[to]] = [list[to], list[from]];
-  });
+  await moveCollaboration(field(formData, "id"), field(formData, "direction") === "up" ? -1 : 1);
   collaborationsChanged();
 }
 
 /* ------------------------------------------------------ Collab categories */
 
-const MAX_COLLAB_CATEGORIES = 12;
 const MAX_CATEGORY_NAME = 24;
 
 /**
@@ -343,40 +297,11 @@ export async function manageCollabCategoryAction(_previous: FormResult, formData
     if (to.toLowerCase() === "all") return { ok: false, error: "“All” is the filter that shows everything. Choose another name." };
   }
 
-  const outcome = await mutateDb((db) => {
-    const list = (db.collabCategories ??= storedCollabCategories(db));
-    const taken = (name: string) => list.some((entry) => entry.toLowerCase() === name.toLowerCase());
-    // The first change turns the starting list into the studio's own.
-    const collaborations = (db.collaborations ??= storedCollaborations(db));
-
-    if (intent === "add") {
-      if (taken(to)) return "taken" as const;
-      if (list.length >= MAX_COLLAB_CATEGORIES) return "full" as const;
-      list.push(to);
-      return "added" as const;
-    }
-
-    const index = list.indexOf(from);
-    if (index === -1) return "missing" as const;
-
-    if (intent === "rename") {
-      if (to === from) return "same" as const;
-      // Only its capitals may change ("brands" to "Brands"): that is not a second category.
-      if (to.toLowerCase() !== from.toLowerCase() && taken(to)) return "taken" as const;
-      list[index] = to;
-      for (const entry of collaborations) if (entry.category === from) entry.category = to;
-      return "renamed" as const;
-    }
-
-    if (intent === "delete") {
-      if (list.length === 1) return "last" as const;
-      const inside = collaborations.filter((entry) => entry.category === from).length;
-      if (inside > 0) return { inside };
-      list.splice(index, 1);
-      return "deleted" as const;
-    }
-    return "missing" as const;
-  });
+  let outcome: CategoryOutcome;
+  if (intent === "add") outcome = await addCollabCategory(to);
+  else if (intent === "rename") outcome = await renameCollabCategory(from, to);
+  else if (intent === "delete") outcome = await deleteCollabCategory(from);
+  else outcome = "missing";
 
   if (typeof outcome === "object") {
     const n = outcome.inside;
@@ -451,11 +376,6 @@ export async function addBookingAction(_previous: FormResult, formData: FormData
 /** Marks an accepted booking as done (or takes it back). Canceling one is `setReservationStatus` with "canceled". */
 export async function setReservationDone(formData: FormData) {
   await requireAdmin();
-  const id = field(formData, "id");
-  const done = field(formData, "done") === "1";
-  await mutateDb((db) => {
-    const item = db.reservations.find((candidate) => candidate.id === id);
-    if (item && item.status === "confirmed") item.done = done;
-  });
+  await markReservationDone(field(formData, "id"), field(formData, "done") === "1");
   refresh();
 }

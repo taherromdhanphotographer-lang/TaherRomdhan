@@ -318,8 +318,11 @@ export const COLLAB_CATEGORIES = ["All", "Fashion", "Venues", "Brands", "Artists
 /** The name of a category, as the studio wrote it. */
 export type CollabCategory = string;
 
-/** A film shown in a collaboration's viewer, after its photographs. A file the studio uploaded (see lib/uploads.ts). */
-export type CollabVideo = { src: string; title: string };
+/**
+ * A film shown in a collaboration's viewer, after its photographs. A file the studio uploaded (see lib/uploads.ts).
+ * `poster` is its cover, filled in from the upload when the public pages are built (lib/collaborations.ts), not stored here.
+ */
+export type CollabVideo = { src: string; title: string; poster?: string };
 
 /**
  * One collaboration. `src` / `alt` are its cover (the card on the collaborations page); `images`

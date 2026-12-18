@@ -1,4 +1,6 @@
-/* Under the list, when there is more than one page: which items are shown, and the way to the other pages. */
+/* Under the list, when there is more than one page: which items are shown, and the way to the other pages.
+   The buttons are Dash.module.css's pills; the number buttons are rounds, and the page being shown is ink.
+   (Three classes deep, so these win over the studio's button rules in Dash.module.css.) */
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -11,7 +13,7 @@
   margin: 0;
   font-size: 14px;
   line-height: 20px;
-  color: var(--c-muted);
+  color: var(--brown);
 }
 
 .pages {
@@ -21,24 +23,25 @@
   gap: 6px;
 }
 
-.pageNumber {
-  min-width: 32px;
+.pager .pages .pageNumber {
+  min-width: 36px;
   padding: 0 8px;
 }
 
 /* The page being shown. */
-.pageNumber[aria-current="page"] {
-  border-color: var(--c-text);
-  background: var(--c-text);
-  color: #fff;
+.pager .pages .pageNumber[aria-current="page"] {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--sand);
 }
 
-.pageNumber[aria-current="page"]:hover:not(:disabled) {
-  background: var(--c-text);
+.pager .pages .pageNumber[aria-current="page"]:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--sand);
 }
 
 .gap {
   min-width: 20px;
   text-align: center;
-  color: var(--c-muted);
+  color: var(--brown);
 }

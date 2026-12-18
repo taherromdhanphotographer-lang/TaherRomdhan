@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { setReservationStatus } from "@/app/admin/actions";
 import { DAY_CAPACITY, describeDays, describeTime, formatShortDate } from "@/lib/availability";
 import { SESSION_TYPES } from "@/lib/content";
 import { formatLongDate, reservationDates, timeAgo, type ReservationRecord, type ReservationStatus } from "@/lib/dashboard";
 import { posesOf, poseSrc } from "@/lib/poses";
+import { fold, matchesTerms, searchTerms } from "@/lib/search";
 import DashDialog from "./DashDialog";
+import DashSearch from "./DashSearch";
 import Pager from "./Pager";
 import styles from "./Dash.module.css";
 import board from "./RequestsBoard.module.css";
@@ -65,16 +67,47 @@ const fullDaysOf = (item: ReservationRecord, taken: Record<string, number>) =>
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
+/**
+ * Everything a search can find in a request: who it is from and how to reach them, what it is for, the notes, the
+ * days (as the list writes them, and as dates), the poses they picked, and how it stands ("waiting", "accepted"...).
+ * The phone is there twice, as typed and as bare digits, so "22345678" finds "+216 22 345 678".
+ */
+const searchText = (item: ReservationRecord) => {
+  const days = reservationDates(item);
+  const phone = item.phone ?? "";
+  return fold(
+    [
+      item.name,
+      phone,
+      phone.replace(/\D/g, ""),
+      item.email,
+      item.address,
+      item.notes,
+      item.sessionType && labelOf(SESSION_TYPES, item.sessionType),
+      describeDays(days, formatShortDate),
+      describeDays(days, formatLongDate),
+      days.join(" "),
+      STATUS_LABEL[item.status],
+      ...posesOf(item.poses).map((pose) => pose.title),
+    ].join(" "),
+  );
+};
+
 export default function RequestsBoard({ reservations, taken, now }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
-  // The page of the list, counted from 1. It starts over when the filter changes.
+  const [query, setQuery] = useState("");
+  // The page of the list, counted from 1. It starts over when the filter or the search changes.
   const [pageNumber, setPageNumber] = useState(1);
   // The request whose details are shown. Closing keeps its id, so the dialog still has its content while it fades out.
   const [detail, setDetail] = useState<{ id: string; open: boolean } | null>(null);
 
   const sorted = ordered(reservations);
   const current = FILTERS.find((entry) => entry.value === filter) ?? FILTERS[0];
-  const shown = sorted.filter((item) => current.matches(item.status));
+  // The search: every word typed has to be found (in any order). Its text is built once per request, not per keystroke.
+  const texts = useMemo(() => new Map(reservations.map((item) => [item.id, searchText(item)])), [reservations]);
+  const terms = searchTerms(query);
+  const found = terms.length === 0 ? sorted : sorted.filter((item) => matchesTerms(texts.get(item.id) ?? "", terms));
+  const shown = found.filter((item) => current.matches(item.status));
   // Answering or deleting requests can leave fewer pages than the one being shown: stay on the last one.
   const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(pageNumber, pageCount);
@@ -88,6 +121,7 @@ export default function RequestsBoard({ reservations, taken, now }: Props) {
     <div className={styles.page}>
       <header className={styles.pageHead}>
         <div className={styles.headText}>
+          <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Requests</h1>
           <p className={styles.sub}>
             Booking requests from the website.{waiting > 0 ? ` ${waiting} waiting for an answer.` : " Every request has been answered."}
@@ -104,16 +138,32 @@ export default function RequestsBoard({ reservations, taken, now }: Props) {
               }}
             >
               {entry.label}
-              <span className={styles.chipCount}>{reservations.filter((item) => entry.matches(item.status)).length}</span>
+              <span className={styles.chipCount}>{found.filter((item) => entry.matches(item.status)).length}</span>
             </button>
           ))}
         </div>
+        <DashSearch
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setPageNumber(1);
+          }}
+          label="Search requests"
+          placeholder="Search name, phone, date…"
+          resultCount={shown.length}
+        />
       </div>
 
       {shown.length === 0 ? (
         <div className={`${styles.card} ${styles.empty}`}>
           <p className={styles.emptyTitle}>Nothing here</p>
-          <p className={styles.emptyText}>{filter === "all" ? "Booking requests will appear here as they arrive." : `No ${current.label.toLowerCase()} requests yet.`}</p>
+          <p className={styles.emptyText}>
+            {query.trim()
+              ? `No request matches “${query.trim()}”${filter === "all" ? "" : ` among the ${current.label.toLowerCase()} ones`}. Try another name, phone number or date.`
+              : filter === "all"
+                ? "Booking requests will appear here as they arrive."
+                : `No ${current.label.toLowerCase()} requests yet.`}
+          </p>
         </div>
       ) : (
         <ul className={`${styles.card} ${board.list}`}>

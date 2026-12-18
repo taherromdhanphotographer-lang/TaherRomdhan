@@ -2,7 +2,7 @@
    project's form the photographs it holds. The round order buttons come from CollabManager.module.css. */
 
 .totals {
-  color: var(--sand-deep);
+  color: #7a6650;
 }
 
 .categories {
@@ -98,7 +98,7 @@
   width: 72px;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--ivory);
 }
 
@@ -138,13 +138,7 @@
   border-top: 1px solid var(--line);
 }
 
-/* ---- In a project's form: the photographs it holds, in order ---- */
-
-.chosenBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+/* ---- In a project's form: the photographs it holds, in order (inside the picker fieldset of WorksManager.module.css) ---- */
 
 .chosen {
   display: flex;
@@ -182,7 +176,7 @@
   background: var(--ink);
   font-size: 11px;
   line-height: 14px;
-  color: #fff;
+  color: var(--sand);
 }
 
 .chosenButtons {

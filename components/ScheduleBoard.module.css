@@ -1,8 +1,8 @@
-/* The agenda: a month calendar of the accepted bookings. Blue is booked, green is done, red is canceled.
+/* The agenda: a month calendar of the accepted bookings. Ink is booked, green is done, red is canceled.
    The panel and the buttons come from Dash.module.css; the booking's details reuse RequestsBoard.module.css. */
 
 .calendar {
-  padding: 16px;
+  padding: 24px;
 }
 
 .calendarHead {
@@ -16,9 +16,11 @@
 
 .month {
   margin: 0;
-  font-weight: 600;
-  font-size: 18px;
-  line-height: 24px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.03em;
 }
 
 .nav {
@@ -31,31 +33,39 @@
 .todayButton {
   display: inline-grid;
   place-items: center;
-  min-width: 34px;
-  height: 34px;
+  min-width: 38px;
+  height: 38px;
   padding: 0;
-  border: 1px solid var(--c-line-sand);
-  border-radius: 8px;
+  border: 1px solid rgba(91, 74, 58, 0.3);
+  border-radius: 9999px;
   background: #fff;
-  color: var(--c-text);
+  color: var(--brown);
   font: inherit;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 500;
-  font-size: 14px;
-  transition: background-color 0.15s ease;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .todayButton {
-  padding: 0 12px;
+  padding: 0 18px;
 }
 
+/* The same turn to ink as the studio's buttons. */
 .round:hover,
 .todayButton:hover {
-  background: var(--c-surface-hover);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 .round:focus-visible,
 .todayButton:focus-visible {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--sand-deep);
   outline-offset: 2px;
 }
 
@@ -74,10 +84,13 @@
 }
 
 .weekdays {
-  margin-bottom: 4px;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--c-muted);
+  margin-bottom: 6px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brown);
   text-align: center;
 }
 
@@ -89,8 +102,8 @@
   min-width: 0;
   min-height: 104px;
   padding: 8px;
-  border: 1px solid var(--c-line);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: #fff;
   color: inherit;
   font: inherit;
@@ -99,7 +112,7 @@
 
 /* The days of the months either side of the one shown. */
 .cell[data-outside] {
-  background: #fafaf9;
+  background: var(--ivory-soft);
   color: var(--c-muted);
 }
 
@@ -107,8 +120,9 @@
   opacity: 0.55;
 }
 
-/* Every day is a button: a day with a booking opens it; an empty day adds a booking on it. A booked day is blue
-   while something on it is still to do, green when all of it is done, red when all of it was canceled. */
+/* Every day is a button: a day with a booking opens it; an empty day adds a booking on it. A booked day is sand
+   (with an ink bar) while something on it is still to do, green when all of it is done, red when all of it was
+   canceled. */
 button.cell {
   cursor: pointer;
   transition:
@@ -117,48 +131,51 @@ button.cell {
 }
 
 button.cell:not([data-state]):hover {
-  background: #f6f6f4;
+  background: #fbf6ea;
 }
 
 button.cell[data-state="booked"] {
-  border-color: #b7d0fa;
-  background: #eaf2ff;
+  border-color: #dcc9a5;
+  background: #f5ecda;
 }
 
 button.cell[data-state="done"] {
-  border-color: #b6dcbf;
-  background: #e8f6ec;
+  border-color: #bdd3b3;
+  background: #e9f2e3;
 }
 
 button.cell[data-state="canceled"] {
-  border-color: #efc2bb;
-  background: #fcefed;
+  border-color: #ebc1b8;
+  background: #fbe9e5;
 }
 
 button.cell:hover {
-  box-shadow: 0 0 0 2px rgba(28, 28, 26, 0.18);
+  box-shadow: 0 0 0 2px rgba(166, 141, 108, 0.4);
 }
 
 button.cell:focus-visible {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--sand-deep);
   outline-offset: 1px;
 }
 
 .dayNumber {
   display: inline-grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 5px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
   border-radius: 9999px;
-  font-weight: 600;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
   font-size: 13.5px;
   line-height: 1;
 }
 
+/* Today wears the sign-in badge: an ink seal with a sand ring. */
 .cell[data-today] .dayNumber {
-  background: var(--c-text);
-  color: #fff;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px rgba(200, 173, 138, 0.35);
+  color: var(--sand);
 }
 
 /* The bookings of a day, one above the other. */
@@ -182,7 +199,7 @@ button.cell:focus-visible {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: 5px;
+  border-radius: 7px;
 }
 
 .bar[data-before] {
@@ -198,15 +215,15 @@ button.cell:focus-visible {
 }
 
 .bar[data-state="booked"] {
-  background: #2f6fe4;
+  background: #2f2823;
 }
 
 .bar[data-state="done"] {
-  background: #2f9e55;
+  background: #3f7a43;
 }
 
 .bar[data-state="canceled"] {
-  background: #c9503f;
+  background: #b8432f;
 }
 
 /* The name, written once over the days of the bar that are in this week. A press goes through it to the day. */
@@ -247,27 +264,27 @@ button.cell:focus-visible {
 }
 
 .dot[data-state="booked"] {
-  background: #2f6fe4;
+  background: #2f2823;
 }
 
 .dot[data-state="done"] {
-  background: #2f9e55;
+  background: #3f7a43;
 }
 
 .dot[data-state="canceled"] {
-  background: #c9503f;
+  background: #b8432f;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 14px 0 0;
+  gap: 8px 22px;
+  margin: 18px 0 0;
   padding: 0;
   list-style: none;
   font-size: 13.5px;
   line-height: 18px;
-  color: var(--c-muted);
+  color: var(--brown);
 }
 
 .legend li {
@@ -307,40 +324,45 @@ button.cell:focus-visible {
 
 .bookingName {
   margin: 0;
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 24px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
 .tag {
   flex: none;
-  padding: 2px 9px;
-  border-radius: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 500;
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .tag[data-state="booked"] {
-  background: #e1ecfd;
-  color: #1d4fb3;
+  background: rgba(200, 173, 138, 0.3);
+  color: #6b4710;
 }
 
 .tag[data-state="done"] {
-  background: #dff1e4;
-  color: #226b3c;
+  background: #e4eedd;
+  color: #2f5a2d;
 }
 
 .tag[data-state="canceled"] {
-  background: #f8e3df;
+  background: #f7e1db;
   color: #8e2f20;
 }
 
 .canceledNote {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 8px;
+  padding: 12px 16px;
+  border-radius: 16px;
   background: #fcefed;
   font-size: 14px;
   line-height: 21px;
@@ -388,6 +410,7 @@ button.cell:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .round,
   .todayButton,
+  .poseOption,
   button.cell {
     transition: none;
   }
@@ -414,23 +437,26 @@ button.cell:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: #fff;
   cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .poseOption:hover {
-  border-color: #b9b9b3;
+  border-color: var(--sand-deep);
 }
 
 .poseOption:has(.poseCheck:checked) {
-  border-color: var(--c-text);
-  box-shadow: 0 0 0 1px var(--c-text);
+  border-color: var(--sand-deep);
+  box-shadow: 0 0 0 2px rgba(200, 173, 138, 0.6);
 }
 
 .poseOption:has(.poseCheck:focus-visible) {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--sand-deep);
   outline-offset: 2px;
 }
 

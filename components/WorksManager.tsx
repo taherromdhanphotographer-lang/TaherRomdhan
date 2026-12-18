@@ -2,41 +2,114 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useEffectEvent, useState } from "react";
-import { deleteWorkAction, saveWorkAction, setWorkStage, type FormResult } from "@/app/admin/actions";
+import { startTransition, useActionState, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { deleteWorkAction, saveWorkAction, type FormResult } from "@/app/admin/actions";
 import { localISO } from "@/lib/availability";
 import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
-import type { WorkWithClient } from "@/lib/dal";
-import { STAGES, WORK_CATEGORIES, formatDate, mediaCount, stageIndex, type Client, type StageId } from "@/lib/dashboard";
+import type { ClientWithWorks } from "@/lib/dal";
+import { STAGES, WORK_CATEGORIES, formatDate, initials, mediaCount, type StageId, type UploadRecord, type WorkRecord } from "@/lib/dashboard";
+import { moveWithin } from "@/lib/gallery-model";
+import { fold, matchesTerms, searchTerms } from "@/lib/search";
+import { formatBytes, type UploadKind } from "@/lib/upload-types";
 import DashDialog from "./DashDialog";
+import DashSearch from "./DashSearch";
+import Pager from "./Pager";
 import styles from "./Dash.module.css";
 import local from "./WorksManager.module.css";
+import chosen from "./GalleryManager.module.css";
+import films from "./CollabManager.module.css";
+import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
+import { checkFile, coverFilm, uploadFile } from "./uploadFile";
 
-/** The same limits as the server (see saveWorkAction), so the picker stops where the server would refuse. */
+/** The same limits as the server (see saveWorkAction), so the form stops where the server would refuse. */
 const MAX_PHOTOS = 40;
-const MAX_VIDEOS = 20;
+const MAX_FILMS = 20;
+/** Clients shown on one page of the list. */
+const PAGE_SIZE = 8;
 
-type Editing = WorkWithClient | "new" | null;
-type Filter = "all" | StageId;
+const ALT_BY_SRC = new Map<string, string>(PHOTO_LIBRARY.map((photo) => [photo.src, photo.alt]));
+const FILM_TITLE_BY_SRC = new Map<string, string>(VIDEO_LIBRARY.map((film) => [film.src, film.title]));
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/** "3 photos · 1 video", or "Nothing in the gallery yet". */
-function mediaSummary(work: WorkWithClient) {
-  const photos = work.photos.length;
-  const videos = work.videos?.length ?? 0;
-  if (photos + videos === 0) return "Nothing in the gallery yet";
-  return [photos > 0 && plural(photos, "photo"), videos > 0 && plural(videos, "video")].filter(Boolean).join(" · ");
+/* ------------------------------------------------------------- A client's standing */
+
+/** Where a client's work stands: nothing made for them yet, a work still being made, or every work of theirs delivered. */
+type Standing = "none" | "open" | "done";
+
+const standingOf = (client: ClientWithWorks): Standing =>
+  client.works.length === 0 ? "none" : client.works.every((work) => work.stage === "delivered") ? "done" : "open";
+
+const STANDING_LABEL: Record<Standing, string> = { none: "Not started", open: "In progress", done: "Done" };
+
+type Filter = "all" | "todo" | "done";
+const FILTERS: { value: Filter; label: string; matches: (standing: Standing) => boolean }[] = [
+  { value: "all", label: "All", matches: () => true },
+  { value: "todo", label: "To do", matches: (standing) => standing !== "done" },
+  { value: "done", label: "Done", matches: (standing) => standing === "done" },
+];
+
+/** What a client has in their works, in words: "6 photos · 1 film", or that there is nothing yet. */
+function filesOf(client: ClientWithWorks) {
+  const photos = client.works.reduce((total, work) => total + work.photos.length, 0);
+  const videos = client.works.reduce((total, work) => total + (work.videos?.length ?? 0), 0);
+  if (photos + videos === 0) return "No files yet";
+  return [photos > 0 && plural(photos, "photo"), videos > 0 && plural(videos, "film")].filter(Boolean).join(" · ");
 }
 
-export default function WorksManager({ works, clients }: { works: WorkWithClient[]; clients: Client[] }) {
-  const [editing, setEditing] = useState<Editing>(null);
-  const [removing, setRemoving] = useState<WorkWithClient | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+/** The photograph that stands for a client in the list: the first one of their newest work that has any. */
+const coverOf = (client: ClientWithWorks) => client.works.find((work) => work.photos.length > 0)?.photos[0];
 
-  const groups = STAGES.map((stage) => ({ stage, items: works.filter((work) => work.stage === stage.id) })).filter(
-    ({ stage }) => filter === "all" || filter === stage.id,
+/**
+ * Everything a search can find in a client: their name and username, the collaboration (and the word "collaborator"), the
+ * titles and categories of their works, and where they stand ("done", "in progress", "not started").
+ */
+const searchText = (client: ClientWithWorks) =>
+  fold(
+    [
+      client.name,
+      client.username && `@${client.username}`,
+      client.collab && `collaborator ${client.collab}`,
+      client.email,
+      client.company,
+      STANDING_LABEL[standingOf(client)],
+      ...client.works.flatMap((work) => [work.title, work.category]),
+    ].join(" "),
   );
+
+/* ------------------------------------------------------------------- The page */
+
+type Props = {
+  /** Every client, the newest first, each with their own works. */
+  clients: ClientWithWorks[];
+  /** The files uploaded so far: their names and sizes, and the covers of the films. */
+  uploads: UploadRecord[];
+};
+
+export default function WorksManager({ clients, uploads }: Props) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  // The page of the list, counted from 1. It starts over when the filter or the search changes.
+  const [pageNumber, setPageNumber] = useState(1);
+  // The client whose work is open. Closing keeps the id, so the dialog still has its content while it fades out; `n` counts the
+  // openings, so each one starts the form afresh.
+  const [detail, setDetail] = useState<{ id: string; open: boolean; n: number } | null>(null);
+
+  const current = FILTERS.find((entry) => entry.value === filter) ?? FILTERS[0];
+  // The search: every word typed has to be found (in any order). Its text is built once per client, not per keystroke.
+  const texts = useMemo(() => new Map(clients.map((client) => [client.id, searchText(client)])), [clients]);
+  const terms = searchTerms(query);
+  const found = terms.length === 0 ? clients : clients.filter((client) => matchesTerms(texts.get(client.id) ?? "", terms));
+  const shown = found.filter((client) => current.matches(standingOf(client)));
+  // Deleting clients can leave fewer pages than the one being shown: stay on the last one.
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const page = Math.min(pageNumber, pageCount);
+  const first = (page - 1) * PAGE_SIZE;
+  const onPage = shown.slice(first, first + PAGE_SIZE);
+
+  const toDo = clients.filter((client) => standingOf(client) !== "done").length;
+  const selected = detail ? clients.find((client) => client.id === detail.id) : undefined;
+  const close = () => setDetail((open) => (open ? { ...open, open: false } : null));
 
   return (
     <div className={styles.page}>
@@ -45,12 +118,10 @@ export default function WorksManager({ works, clients }: { works: WorkWithClient
           <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Works</h1>
           <p className={styles.sub}>
-            Every job, from the confirmed booking to the delivered gallery. Each client sees their own works, with the stage you set here, your note and the photographs.
+            Each client has their own work. Open a client, upload their films and photographs, then mark the work as done.
+            {clients.length > 0 && ` ${toDo === 0 ? "Every client's work is done." : `${toDo} still to do.`}`}
           </p>
         </div>
-        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => setEditing("new")} disabled={clients.length === 0}>
-          New work
-        </button>
       </header>
 
       {clients.length === 0 ? (
@@ -63,269 +134,411 @@ export default function WorksManager({ works, clients }: { works: WorkWithClient
             </Link>
           </div>
         </div>
-      ) : works.length === 0 ? (
-        <div className={`${styles.card} ${styles.empty}`}>
-          <p className={styles.emptyTitle}>No works yet</p>
-          <p className={styles.emptyText}>Create one when a session is booked. Move it forward as the job goes on, and deliver it when the photographs are ready.</p>
-        </div>
       ) : (
         <>
           <div className={styles.toolbar}>
-            <div className={styles.chips} role="group" aria-label="Show works at stage">
-              <button type="button" className={styles.chip} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-                All <span className={styles.chipCount}>{works.length}</span>
-              </button>
-              {STAGES.map((stage) => (
-                <button key={stage.id} type="button" className={styles.chip} aria-pressed={filter === stage.id} onClick={() => setFilter(stage.id)}>
-                  {stage.label} <span className={styles.chipCount}>{works.filter((work) => work.stage === stage.id).length}</span>
+            <div className={styles.chips} role="group" aria-label="Show clients whose work is">
+              {FILTERS.map((entry) => (
+                <button
+                  key={entry.value}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={filter === entry.value}
+                  onClick={() => {
+                    setFilter(entry.value);
+                    setPageNumber(1);
+                  }}
+                >
+                  {entry.label}
+                  <span className={styles.chipCount}>{found.filter((client) => entry.matches(standingOf(client))).length}</span>
                 </button>
               ))}
             </div>
+            <DashSearch
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPageNumber(1);
+              }}
+              label="Search clients"
+              placeholder="Search client, work, collaboration…"
+              resultCount={shown.length}
+            />
           </div>
 
-          <div className={local.groups}>
-            {groups.map(({ stage, items }) => (
-              <section key={stage.id} id={`stage-${stage.id}`} className={styles.section} aria-labelledby={`stage-${stage.id}-title`}>
-                <div className={styles.sectionHead}>
-                  <h2 id={`stage-${stage.id}-title`} className={styles.h2}>
-                    {stage.label} <span className={`mono ${local.count}`}>{items.length}</span>
-                  </h2>
-                  <span className={local.hint}>{stage.hint}</span>
-                </div>
+          {shown.length === 0 ? (
+            <div className={`${styles.card} ${styles.empty}`}>
+              <p className={styles.emptyTitle}>Nothing here</p>
+              <p className={styles.emptyText}>
+                {query.trim()
+                  ? `No client matches “${query.trim()}”${filter === "all" ? "" : ` among those whose work is ${current.label.toLowerCase()}`}. Try a name, username, collaboration or the title of a work.`
+                  : filter === "done"
+                    ? "No client has a finished work yet."
+                    : "Every client's work is done."}
+              </p>
+            </div>
+          ) : (
+            <ul className={`${styles.card} ${local.clients}`}>
+              {onPage.map((client) => {
+                const standing = standingOf(client);
+                const cover = coverOf(client);
+                const line = [client.collab && `Collaborator · ${client.collab}`, client.username && `@${client.username}`].filter(Boolean).join(" · ");
+                return (
+                  <li key={client.id}>
+                    <button
+                      type="button"
+                      className={local.client}
+                      onClick={() => setDetail((open) => ({ id: client.id, open: true, n: (open?.n ?? 0) + 1 }))}
+                      aria-label={`Open the work of ${client.name}. ${STANDING_LABEL[standing]}. ${filesOf(client)}.`}
+                    >
+                      <span className={local.cover} aria-hidden="true">
+                        {cover ? (
+                          <Image src={cover} alt="" fill sizes="64px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+                        ) : (
+                          <span className={local.initials}>{initials(client.name)}</span>
+                        )}
+                      </span>
+                      <span className={local.clientText}>
+                        <span className={local.clientName}>{client.name}</span>
+                        {line && <span className={local.clientLine}>{line}</span>}
+                        <span className={local.clientFiles}>
+                          {filesOf(client)}
+                          {client.works.length > 1 && ` · ${client.works.length} works`}
+                        </span>
+                      </span>
+                      <span className={local.status} data-standing={standing} aria-hidden="true">
+                        {STANDING_LABEL[standing]}
+                      </span>
+                      <svg className={local.chevron} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-                {items.length === 0 ? (
-                  <p className={local.nothing}>Nothing at this stage.</p>
-                ) : (
-                  <ul className={`${styles.card} ${local.list}`}>
-                    {items.map((work) => {
-                      const next = STAGES[stageIndex(work.stage) + 1];
-                      // A gallery cannot be delivered with nothing in it (the server refuses too).
-                      const empty = mediaCount(work) === 0;
-                      const blocked = next?.id === "delivered" && empty;
-
-                      return (
-                        <li key={work.id} className={local.row}>
-                          <span className={local.cover}>
-                            {work.photos[0] ? (
-                              <Image src={work.photos[0]} alt="" fill sizes="72px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
-                            ) : (
-                              <span className={local.noCover} aria-hidden="true" />
-                            )}
-                          </span>
-
-                          <div className={local.text}>
-                            <h3 className={local.name}>{work.title}</h3>
-                            <p className={local.meta}>
-                              {work.clientName}
-                              {work.clientCompany && ` · ${work.clientCompany}`} · {work.category} · {formatDate(work.shotOn)}
-                            </p>
-                            <p className={local.media}>
-                              {mediaSummary(work)}
-                              {work.deliveredOn && ` · delivered ${formatDate(work.deliveredOn)}`}
-                            </p>
-                            {blocked && <p className={local.warn}>Add a photo or a video to deliver this work.</p>}
-                          </div>
-
-                          <div className={`${styles.btnRow} ${local.actions}`}>
-                            {next && (
-                              <form action={setWorkStage}>
-                                <input type="hidden" name="id" value={work.id} />
-                                <input type="hidden" name="stage" value={next.id} />
-                                <button
-                                  type="submit"
-                                  className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`}
-                                  disabled={blocked}
-                                  aria-label={`Move ${work.title} to ${next.label}`}
-                                >
-                                  Move to {next.label}
-                                </button>
-                              </form>
-                            )}
-                            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setEditing(work)} aria-label={`Edit ${work.title}`}>
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`}
-                              onClick={() => setRemoving(work)}
-                              aria-label={`Delete ${work.title}`}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            ))}
-          </div>
+          <Pager page={page} pageCount={pageCount} from={first} count={onPage.length} total={shown.length} label="Pages of clients" onPage={setPageNumber} />
         </>
       )}
 
       <DashDialog
-        open={editing !== null}
-        onClose={() => setEditing(null)}
+        open={Boolean(detail?.open && selected)}
+        onClose={close}
         wide
-        title={editing === "new" ? "New work" : "Edit work"}
-        description="Choose the client, describe the session and set where the job stands. The client sees the stage, your note and the photographs."
+        title={selected ? `Work for ${selected.name}` : "Work"}
+        description="Upload this client's films and photographs, then mark the work as done. The client sees what you save in their own area."
       >
-        {editing && (
-          <WorkForm key={editing === "new" ? "new" : editing.id} work={editing === "new" ? null : editing} clients={clients} onClose={() => setEditing(null)} />
-        )}
-      </DashDialog>
-
-      <DashDialog
-        open={removing !== null}
-        onClose={() => setRemoving(null)}
-        title="Delete this work?"
-        description={removing ? `“${removing.title}” disappears from ${removing.clientName}'s area, with its note and gallery. The photo files themselves are not touched.` : undefined}
-      >
-        {removing && (
-          <form
-            className={styles.form}
-            action={async (formData) => {
-              await deleteWorkAction(formData);
-              setRemoving(null);
-            }}
-          >
-            <input type="hidden" name="id" value={removing.id} />
-            <div className={styles.formActions}>
-              <button type="button" className={styles.btn} onClick={() => setRemoving(null)}>
-                Keep it
-              </button>
-              <button type="submit" className={`${styles.btn} ${styles.btnDark}`}>
-                Delete work
-              </button>
-            </div>
-          </form>
-        )}
+        {selected && detail && <ClientWork key={`${selected.id}-${detail.n}`} client={selected} uploads={uploads} onClose={close} />}
       </DashDialog>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ Form */
+/* ------------------------------------------------------- One client's work */
 
-function WorkForm({ work, clients, onClose }: { work: WorkWithClient | null; clients: Client[]; onClose: () => void }) {
+const NEW = "new";
+
+/**
+ * What the dialog shows for a client: the work being made (a client with a single work sees just that), and, if they have
+ * several, a tab for each, plus a tab to start another.
+ */
+function ClientWork({ client, uploads, onClose }: { client: ClientWithWorks; uploads: UploadRecord[]; onClose: () => void }) {
+  const works = client.works;
+  // Opens on the work still being made, else the newest; a client with none starts one.
+  const [activeId, setActiveId] = useState<string>(() => (works.find((work) => work.stage !== "delivered") ?? works[0])?.id ?? NEW);
+  const active = works.find((work) => work.id === activeId) ?? null;
+
+  return (
+    <div className={local.panel}>
+      {works.length > 0 && (
+        <div className={local.tabs} role="group" aria-label={`Works of ${client.name}`}>
+          {works.map((work) => (
+            <button key={work.id} type="button" className={local.tab} aria-pressed={active?.id === work.id} onClick={() => setActiveId(work.id)}>
+              {work.title}
+              {work.stage === "delivered" && <span className={`mono ${local.tabDone}`}>Done</span>}
+            </button>
+          ))}
+          <button type="button" className={local.tab} data-new="" aria-pressed={active === null} onClick={() => setActiveId(NEW)}>
+            + New work
+          </button>
+        </div>
+      )}
+      <WorkEditor key={active?.id ?? NEW} client={client} work={active} uploads={uploads} onClose={onClose} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- Editor */
+
+function Arrow({ direction }: { direction: "up" | "down" | "left" | "right" }) {
+  const path = {
+    up: "M12 19V5m0 0-6 6m6-6 6 6",
+    down: "M12 5v14m0 0 6-6m-6 6-6-6",
+    left: "M19 12H5m0 0 6-6m-6 6 6 6",
+    right: "M5 12h14m0 0-6-6m6 6-6 6",
+  }[direction];
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
+const Cross = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+);
+
+type Intent = "save" | "done" | "reopen";
+
+/**
+ * One work of a client. It lists only this work's own films and photographs, and what is uploaded here goes into it (nothing is
+ * picked from a shared pool). "Save" keeps the work as it stands; "Mark as done" saves it and delivers it, so the client's tracker
+ * shows it as delivered; "Reopen" takes a delivered work back to editing.
+ */
+function WorkEditor({ client, work, uploads, onClose }: { client: ClientWithWorks; work: WorkRecord | null; uploads: UploadRecord[]; onClose: () => void }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveWorkAction, null);
-  const [stage, setStage] = useState<StageId>(work?.stage ?? "booked");
+  const formRef = useRef<HTMLFormElement>(null);
+  const done = work?.stage === "delivered";
+
+  // This work's own films and photographs, in order: the first photograph is the cover.
   const [photos, setPhotos] = useState<string[]>(work?.photos ?? []);
-  const [videos, setVideos] = useState<string[]>(work?.videos ?? []);
+  const [reels, setReels] = useState<string[]>(work?.videos ?? []);
   const [note, setNote] = useState(work?.note ?? "");
+  // How far the job has got while it is not delivered. (Delivering is the "Mark as done" button.)
+  const [stage, setStage] = useState<StageId>(work && work.stage !== "delivered" ? work.stage : "editing");
   // Filled in on the client so the server and browser markup cannot disagree about "today".
   const [today] = useState(() => localISO(new Date()));
+
+  // Files uploaded from this form. They are also in the page's own list once the work has been saved.
+  const [uploadedHere, setUploadedHere] = useState<UploadRecord[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [notice, setNotice] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const fileOf = useMemo(() => new Map([...uploads, ...uploadedHere].map((upload) => [upload.src, upload])), [uploads, uploadedHere]);
+  const sending = transfers.some((transfer) => !transfer.error);
+  const busy = pending || sending || deleting;
+  const empty = photos.length + reels.length === 0;
 
   const close = useEffectEvent(onClose);
   useEffect(() => {
     if (result?.ok) close();
   }, [result]);
 
-  const togglePhoto = (src: string) =>
-    setPhotos((current) => {
-      if (current.includes(src)) return current.filter((entry) => entry !== src);
-      return current.length >= MAX_PHOTOS ? current : [...current, src];
+  const shift = (setList: typeof setPhotos, index: number, by: -1 | 1) =>
+    setList((current) => {
+      const next = [...current];
+      moveWithin(next, index, by);
+      return next;
     });
+  const take = (setList: typeof setPhotos, src: string) => {
+    setNotice("");
+    setList((current) => current.filter((entry) => entry !== src));
+  };
 
-  const toggleVideo = (src: string) =>
-    setVideos((current) => {
-      if (current.includes(src)) return current.filter((entry) => entry !== src);
-      return current.length >= MAX_VIDEOS ? current : [...current, src];
+  const change = (key: string, update: Partial<Transfer> | null) =>
+    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
+
+  /** Sends the files one after the other. Each one that arrives is added to this work, until it is full. */
+  const send = async (files: File[], kind: UploadKind) => {
+    const limit = kind === "image" ? MAX_PHOTOS : MAX_FILMS;
+    let room = limit - (kind === "image" ? photos.length : reels.length);
+    setNotice("");
+    for (const file of files) {
+      const key = crypto.randomUUID();
+      const problem = checkFile(file, kind);
+      if (problem) {
+        setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0, error: problem }]);
+        continue;
+      }
+      // Stop before sending a file there is no room for, rather than upload it and leave it unused.
+      if (room <= 0) {
+        setNotice(`A work can hold ${limit} ${kind === "image" ? "photographs" : "films"} at most. Take one out to add another.`);
+        break;
+      }
+      setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
+      try {
+        let upload = await uploadFile(file, (progress) => change(key, { progress }), { client: client.id });
+        room -= 1;
+        // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), it shows its first moments instead.
+        if (kind === "video") {
+          const poster = await coverFilm(file, upload.id);
+          if (poster) upload = { ...upload, poster };
+        }
+        setUploadedHere((current) => [upload, ...current]);
+        if (kind === "image") setPhotos((current) => (current.length >= MAX_PHOTOS ? current : [...current, upload.src]));
+        else setReels((current) => (current.length >= MAX_FILMS ? current : [...current, upload.src]));
+        change(key, null);
+      } catch (error) {
+        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+      }
+    }
+  };
+
+  // Sent through a transition rather than `action={…}`: React empties a form after its action runs, which would wipe the
+  // fields whenever the server turns the work down. The button that was pressed says what to do (`intent`).
+  const submit = (intent: Intent) => {
+    const form = formRef.current;
+    if (!form || !form.reportValidity()) return;
+    const data = new FormData(form);
+    data.set("intent", intent);
+    startTransition(() => action(data));
+  };
+
+  const remove = () => {
+    if (!work) return;
+    setDeleting(true);
+    startTransition(async () => {
+      const data = new FormData();
+      data.set("id", work.id);
+      await deleteWorkAction(data);
+      onClose();
     });
+  };
 
-  const stageInfo = STAGES.find((entry) => entry.id === stage);
-  const needsMedia = stage === "delivered" && photos.length + videos.length === 0;
+  const firstName = client.name.split(" ")[0];
 
   return (
-    // Sent through a transition rather than `action={…}`: React empties a form after its action runs, which
-    // would wipe the fields whenever the server turns the work down.
     <form
+      ref={formRef}
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        startTransition(() => action(data));
+        submit("save");
       }}
     >
       {work && <input type="hidden" name="id" value={work.id} />}
+      <input type="hidden" name="clientId" value={client.id} />
+      {done && <input type="hidden" name="stage" value="delivered" />}
       {photos.map((src) => (
         <input key={src} type="hidden" name="photos" value={src} />
       ))}
-      {videos.map((src) => (
+      {reels.map((src) => (
         <input key={src} type="hidden" name="videos" value={src} />
       ))}
+
+      <div className={local.state} data-standing={done ? "done" : work ? "open" : "none"}>
+        <span className={local.status} data-standing={done ? "done" : work ? "open" : "none"}>
+          {done ? `Done · ${work?.deliveredOn ? formatDate(work.deliveredOn) : "delivered"}` : work ? "In progress" : "New work"}
+        </span>
+        <p className={local.stateText}>
+          {done
+            ? `${firstName} can see everything below. Reopen the work to keep adding to it.`
+            : work
+              ? `${firstName} already sees what is saved. Mark the work as done when it is complete.`
+              : `Upload ${firstName}'s films and photographs below, then save the work, or mark it as done.`}
+        </p>
+        {done && (
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => submit("reopen")} disabled={busy}>
+            Reopen
+          </button>
+        )}
+      </div>
 
       <div className={styles.field}>
         <label htmlFor="work-title" className="mono eyebrow">
           Title
         </label>
-        <input id="work-title" name="title" className={styles.control} maxLength={120} defaultValue={work?.title ?? ""} required autoComplete="off" placeholder="Spring campaign, Maison Firdaws" />
+        <input
+          id="work-title"
+          name="title"
+          className={styles.control}
+          maxLength={120}
+          defaultValue={work?.title ?? (client.collab || `Work for ${client.name}`)}
+          required
+          autoComplete="off"
+          placeholder="Spring campaign, Maison Firdaws"
+        />
       </div>
 
-      <div className={styles.row}>
-        <div className={styles.field}>
-          <label htmlFor="work-client" className="mono eyebrow">
-            Client
-          </label>
-          <select id="work-client" name="clientId" className={styles.control} defaultValue={work?.clientId ?? ""} required>
-            <option value="" disabled>
-              Choose a client
-            </option>
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-                {client.company ? ` · ${client.company}` : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="work-category" className="mono eyebrow">
-            Category
-          </label>
-          <select id="work-category" name="category" className={styles.control} defaultValue={work?.category ?? WORK_CATEGORIES[0]}>
-            {WORK_CATEGORIES.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <fieldset className={local.files}>
+        <legend className="mono eyebrow">
+          Films <span style={{ textTransform: "none", opacity: 0.7 }}>· {reels.length} of {MAX_FILMS}</span>
+        </legend>
+        {reels.length > 0 && (
+          <ol className={films.films}>
+            {reels.map((src, index) => {
+              const file = fileOf.get(src);
+              const name = file?.name ?? FILM_TITLE_BY_SRC.get(src) ?? `Film ${index + 1}`;
+              return (
+                <li key={src} className={films.filmRow}>
+                  <span className={films.filmThumb}>
+                    {file?.poster ? (
+                      <Image src={file.poster} alt="" fill sizes="72px" style={{ objectFit: "cover" }} />
+                    ) : (
+                      <video src={`${src}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className={films.filmText}>
+                    <span className={films.filmName}>{name}</span>
+                    <span className={films.filmMeta}>
+                      Film {index + 1}
+                      {file ? ` · ${formatBytes(file.size)}` : ""}
+                    </span>
+                  </span>
+                  <span className={films.filmButtons}>
+                    <button type="button" className={chosen.mini} disabled={index === 0} onClick={() => shift(setReels, index, -1)} aria-label={`Move film ${index + 1} earlier`}>
+                      <Arrow direction="up" />
+                    </button>
+                    <button type="button" className={chosen.mini} onClick={() => take(setReels, src)} aria-label={`Remove film ${index + 1} from this work`}>
+                      <Cross />
+                    </button>
+                    <button type="button" className={chosen.mini} disabled={index === reels.length - 1} onClick={() => shift(setReels, index, 1)} aria-label={`Move film ${index + 1} later`}>
+                      <Arrow direction="down" />
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 500 MB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
+        <Transfers transfers={transfers.filter((transfer) => transfer.kind === "video")} onDismiss={(key) => change(key, null)} />
+      </fieldset>
 
-      <div className={styles.row}>
-        <div className={styles.field}>
-          <label htmlFor="work-date" className="mono eyebrow">
-            Session date
-          </label>
-          <input id="work-date" name="shotOn" type="date" className={styles.control} defaultValue={work?.shotOn ?? today} required />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="work-stage" className="mono eyebrow">
-            Stage
-          </label>
-          <select
-            id="work-stage"
-            name="stage"
-            className={styles.control}
-            value={stage}
-            onChange={(changed) => setStage(changed.target.value as StageId)}
-            aria-describedby="work-stage-hint"
-          >
-            {STAGES.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.label}
-              </option>
+      <fieldset className={local.files}>
+        <legend className="mono eyebrow">
+          Photographs <span style={{ textTransform: "none", opacity: 0.7 }}>· {photos.length} of {MAX_PHOTOS}; the first is the cover</span>
+        </legend>
+        {photos.length > 0 && (
+          <ol className={chosen.chosen}>
+            {photos.map((src, index) => (
+              <li key={src} className={chosen.chosenItem}>
+                <span className={chosen.chosenThumb}>
+                  <Image src={src} alt={ALT_BY_SRC.get(src) ?? ""} fill sizes="84px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+                  <span className={`mono ${chosen.chosenTag}`} aria-hidden="true">
+                    {index === 0 ? "Cover" : index + 1}
+                  </span>
+                </span>
+                <span className={chosen.chosenButtons}>
+                  <button type="button" className={chosen.mini} disabled={index === 0} onClick={() => shift(setPhotos, index, -1)} aria-label={`Move photograph ${index + 1} earlier`}>
+                    <Arrow direction="left" />
+                  </button>
+                  <button type="button" className={chosen.mini} onClick={() => take(setPhotos, src)} aria-label={`Remove photograph ${index + 1} from this work`}>
+                    <Cross />
+                  </button>
+                  <button type="button" className={chosen.mini} disabled={index === photos.length - 1} onClick={() => shift(setPhotos, index, 1)} aria-label={`Move photograph ${index + 1} later`}>
+                    <Arrow direction="right" />
+                  </button>
+                </span>
+              </li>
             ))}
-          </select>
-          <p id="work-stage-hint" className={local.fieldHint}>
-            {stageInfo?.hint}
-          </p>
-        </div>
-      </div>
+          </ol>
+        )}
+        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={(files) => send(files, "image")} />
+        <Transfers transfers={transfers.filter((transfer) => transfer.kind === "image")} onDismiss={(key) => change(key, null)} />
+      </fieldset>
+
+      <UploadNote text={notice} />
 
       <div className={styles.field}>
         <label htmlFor="work-note" className="mono eyebrow">
-          Note to the client <span style={{ textTransform: "none", opacity: 0.7 }}>· {note.length} / 1500</span>
+          Note to the client <span style={{ textTransform: "none", opacity: 0.7 }}>· optional · {note.length} / 1500</span>
         </label>
         <textarea
           id="work-note"
@@ -338,55 +551,49 @@ function WorkForm({ work, clients, onClose }: { work: WorkWithClient | null; cli
         />
       </div>
 
-      {VIDEO_LIBRARY.length > 0 && (
-        <fieldset className={local.videos}>
-          <legend className="mono eyebrow">
-            Videos <span style={{ textTransform: "none", opacity: 0.7 }}>· {videos.length} selected</span>
-          </legend>
-          <ul className={local.videoList}>
-            {VIDEO_LIBRARY.map((video) => (
-              <li key={video.src}>
-                <label className={local.check}>
-                  <input type="checkbox" checked={videos.includes(video.src)} onChange={() => toggleVideo(video.src)} />
-                  <span>{video.title}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-      )}
-
-      <fieldset className={local.picker}>
-        <legend className="mono eyebrow">
-          Photographs{" "}
-          <span style={{ textTransform: "none", opacity: 0.7 }}>
-            · {photos.length} of {MAX_PHOTOS} selected, in the order you tap them; the first is the cover
-          </span>
-        </legend>
-        <ul className={local.thumbs}>
-          {PHOTO_LIBRARY.map((photo) => {
-            const position = photos.indexOf(photo.src);
-            return (
-              <li key={photo.src}>
-                <button type="button" className={local.thumb} aria-pressed={position !== -1} aria-label={photo.alt} onClick={() => togglePhoto(photo.src)}>
-                  <Image src={photo.src} alt="" fill sizes="110px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
-                  {position !== -1 && (
-                    <span className={`mono ${local.order}`} aria-hidden="true">
-                      {position === 0 ? "Cover" : position + 1}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
-
-      {needsMedia && (
-        <p className={local.fieldHint} role="status">
-          A work can only be delivered with at least one photograph or video in it.
-        </p>
-      )}
+      <details className={local.details}>
+        <summary className={local.summary}>
+          <span className="mono eyebrow">Details</span>
+          <span className={local.summaryHint}>Category, session date{done ? "" : " and progress"}</span>
+        </summary>
+        <div className={local.detailsBody}>
+          <div className={styles.row}>
+            <div className={styles.field}>
+              <label htmlFor="work-category" className="mono eyebrow">
+                Category
+              </label>
+              <select id="work-category" name="category" className={styles.control} defaultValue={work?.category ?? WORK_CATEGORIES[0]}>
+                {WORK_CATEGORIES.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="work-date" className="mono eyebrow">
+                Session date
+              </label>
+              <input id="work-date" name="shotOn" type="date" className={styles.control} defaultValue={work?.shotOn ?? today} required />
+            </div>
+          </div>
+          {!done && (
+            <div className={styles.field}>
+              <label htmlFor="work-stage" className="mono eyebrow">
+                Progress shown to the client
+              </label>
+              <select id="work-stage" name="stage" className={styles.control} value={stage} onChange={(changed) => setStage(changed.target.value as StageId)} aria-describedby="work-stage-hint">
+                {STAGES.filter((entry) => entry.id !== "delivered").map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+              <p id="work-stage-hint" className={local.fieldHint}>
+                {STAGES.find((entry) => entry.id === stage)?.hint}
+              </p>
+            </div>
+          )}
+        </div>
+      </details>
 
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>
@@ -394,14 +601,47 @@ function WorkForm({ work, clients, onClose }: { work: WorkWithClient | null; cli
         </p>
       )}
 
-      <div className={styles.formActions}>
-        <button type="button" className={styles.btn} onClick={onClose}>
-          Cancel
-        </button>
-        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending}>
-          {pending ? "Saving…" : work ? "Save changes" : "Create work"}
-        </button>
-      </div>
+      {confirming && work ? (
+        <div className={local.confirm} role="group" aria-label="Delete this work">
+          <p className={local.confirmText}>
+            Delete “{work.title}”? It disappears from {firstName}&apos;s area, with its note and its {mediaCount(work) === 1 ? "file" : `${mediaCount(work)} files`}. The files themselves are not touched.
+          </p>
+          <div className={styles.btnRow}>
+            <button type="button" className={styles.btn} onClick={() => setConfirming(false)} disabled={deleting}>
+              Keep it
+            </button>
+            <button type="button" className={`${styles.btn} ${styles.btnDark}`} onClick={remove} disabled={deleting}>
+              {deleting ? "Deleting…" : "Delete work"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={local.footer}>
+          {work && (
+            <button type="button" className={`${styles.btn} ${styles.btnDanger} ${local.delete}`} onClick={() => setConfirming(true)} disabled={busy}>
+              Delete work
+            </button>
+          )}
+          <div className={`${styles.formActions} ${local.footerActions}`}>
+            <button type="button" className={styles.btn} onClick={onClose}>
+              Close
+            </button>
+            <button type="submit" className={`${styles.btn} ${done ? styles.btnPrimary : ""}`} disabled={busy}>
+              {pending ? "Saving…" : sending ? "Uploading…" : work ? "Save changes" : "Save work"}
+            </button>
+            {!done && (
+              <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => submit("done")} disabled={busy || empty} aria-describedby={empty ? "work-done-hint" : undefined}>
+                Mark as done
+              </button>
+            )}
+          </div>
+          {!done && empty && (
+            <p id="work-done-hint" className={`${local.fieldHint} ${local.doneHint}`}>
+              Upload at least one film or photograph to mark the work as done.
+            </p>
+          )}
+        </div>
+      )}
     </form>
   );
 }

@@ -2,6 +2,11 @@
  * The look shared by every dashboard page, in the studio (/admin) and in the client's area (/client):
  * the page frame and its heading, white panels, buttons, filter chips, status pills, forms and the
  * modal dialog (see DashDialog). The colours come from the dashboard tokens in globals.css.
+ *
+ * The rules up to "The studio's look" are the plain base. The studio then dresses every one of them in
+ * the website's identity (ivory and sand, the display face, pills, soft warm shadows). That block is
+ * scoped to the shell's data-variant="admin" (see DashShell), so the client's work page, which shares
+ * this file, keeps the base.
  */
 
 /* ------------------------------------------------------------------ Page */
@@ -639,6 +644,505 @@ select.control {
 
   .chip {
     flex: none;
+  }
+}
+
+/* ================================================================== The studio's look */
+
+/* ---- Page ---- */
+
+:global([data-variant="admin"]) .page {
+  gap: 28px;
+  width: min(1240px, 100% - var(--gutter) * 2);
+  padding-block: clamp(28px, 4.5vw, 64px) clamp(40px, 6vw, 88px);
+  animation: studio-in 0.7s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+@keyframes studio-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global([data-variant="admin"]) .pageHead {
+  align-items: flex-end;
+  gap: 20px 32px;
+}
+
+:global([data-variant="admin"]) .headText {
+  gap: 12px;
+}
+
+/* The small label above a title: brown so it reads on the ivory, led by a short sand rule (the gallery's
+   "View project" label). */
+:global([data-variant="admin"]) .headText > :global(.eyebrow):first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--brown);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+:global([data-variant="admin"]) .headText > :global(.eyebrow):first-child::before {
+  content: "";
+  flex: none;
+  width: 28px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--sand-deep);
+}
+
+:global([data-variant="admin"]) .title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(32px, 4vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+:global([data-variant="admin"]) .sub {
+  max-width: 60ch;
+  font-size: 16px;
+  line-height: 25px;
+  color: var(--brown);
+}
+
+:global([data-variant="admin"]) .section {
+  gap: 18px;
+}
+
+:global([data-variant="admin"]) .h,
+:global([data-variant="admin"]) .h2 {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+/* ---- Cards ---- */
+
+/* A cream panel with a hairline of sand and a soft warm shadow (the navbar's and the tabs' recipe). */
+:global([data-variant="admin"]) .card {
+  border: 1px solid rgba(200, 173, 138, 0.34);
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fff 0%, #fdfbf6 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 22px 36px -30px rgba(41, 37, 34, 0.5),
+    0 2px 6px -3px rgba(41, 37, 34, 0.08);
+}
+
+/* Nothing to show yet: a dashed sand frame around a small lens, and what to do next. */
+:global([data-variant="admin"]) .empty {
+  gap: 6px;
+  padding: 56px 24px;
+  border-style: dashed;
+  border-color: rgba(166, 141, 108, 0.5);
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: none;
+}
+
+:global([data-variant="admin"]) .empty::before {
+  content: "";
+  width: 46px;
+  height: 46px;
+  margin-bottom: 12px;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--ink) 0 6px, transparent 6.5px),
+    radial-gradient(circle at 50% 50%, transparent 0 13px, rgba(255, 255, 255, 0.55) 13.5px 14.5px, transparent 15px),
+    linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  box-shadow:
+    0 0 0 6px rgba(200, 173, 138, 0.2),
+    0 12px 20px -12px rgba(120, 90, 50, 0.7);
+}
+
+:global([data-variant="admin"]) .emptyTitle {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+}
+
+:global([data-variant="admin"]) .emptyText {
+  color: var(--brown);
+}
+
+/* ---- Buttons: the site's pills, set in the mono face ---- */
+
+:global([data-variant="admin"]) .btn {
+  min-height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(91, 74, 58, 0.3);
+  color: var(--brown);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+/* Outlined, then turned to ink under the pointer (the navbar's client-area button). */
+:global([data-variant="admin"]) .btn:hover:not(:disabled) {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: #fff;
+}
+
+:global([data-variant="admin"]) .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+:global([data-variant="admin"]) .btn:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+}
+
+:global([data-variant="admin"]) .btnSmall {
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 12.5px;
+}
+
+/* The main action: the sand button. */
+:global([data-variant="admin"]) .btnPrimary {
+  background: var(--sand);
+  box-shadow: 0 10px 18px -12px rgba(166, 141, 108, 0.95);
+  color: #2b1d0a;
+}
+
+:global([data-variant="admin"]) .btnPrimary:hover:not(:disabled) {
+  background: #d3bb9a;
+  box-shadow: 0 14px 22px -12px rgba(166, 141, 108, 0.95);
+  color: #2b1d0a;
+  transform: translateY(-1px);
+}
+
+:global([data-variant="admin"]) .btnDark {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--sand);
+}
+
+:global([data-variant="admin"]) .btnDark:hover:not(:disabled) {
+  background: #34302c;
+  box-shadow: none;
+  color: #e3d0b0;
+}
+
+:global([data-variant="admin"]) .btnDanger {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(163, 56, 42, 0.4);
+  color: #a3382a;
+}
+
+:global([data-variant="admin"]) .btnDanger:hover:not(:disabled) {
+  background: #a3382a;
+  box-shadow: inset 0 0 0 1px #a3382a;
+  color: #fff;
+}
+
+:global([data-variant="admin"]) .btnDanger:focus-visible {
+  outline-color: #b3402f;
+}
+
+:global([data-variant="admin"]) .textLink {
+  text-decoration-color: rgba(166, 141, 108, 0.6);
+  text-underline-offset: 5px;
+}
+
+:global([data-variant="admin"]) .textLink:focus-visible {
+  outline-color: var(--sand-deep);
+}
+
+/* ---- Filters: a segmented bar with a sand pill on the chosen one (the gallery's tabs) ---- */
+
+:global([data-variant="admin"]) .toolbar {
+  gap: 14px 20px;
+}
+
+:global([data-variant="admin"]) .chips {
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(200, 173, 138, 0.38);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #fff 0%, #fbf8f1 100%);
+  box-shadow:
+    0 12px 24px -18px rgba(41, 37, 34, 0.5),
+    inset 0 1px 0 #fff;
+}
+
+:global([data-variant="admin"]) .chip {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--brown);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+:global([data-variant="admin"]) .chip:has(.chipCount) {
+  padding-right: 8px;
+}
+
+:global([data-variant="admin"]) .chip:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+:global([data-variant="admin"]) .chip:focus-visible {
+  outline-color: var(--sand-deep);
+}
+
+:global([data-variant="admin"]) .chip[aria-pressed="true"] {
+  background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  box-shadow:
+    0 8px 16px -10px rgba(120, 90, 50, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: var(--ink);
+}
+
+/* The number behind a filter, in a small pill that turns light on the chosen one. */
+:global([data-variant="admin"]) .chipCount {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  background: rgba(200, 173, 138, 0.2);
+  color: #7a6650;
+  font-size: 10.5px;
+  line-height: 18px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+:global([data-variant="admin"]) .chip[aria-pressed="true"] .chipCount {
+  background: rgba(255, 255, 255, 0.55);
+  color: #3b2f22;
+}
+
+/* ---- Status pills ---- */
+
+:global([data-variant="admin"]) .pill {
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(26, 22, 19, 0.07);
+  color: var(--brown);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:global([data-variant="admin"]) .pill::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+:global([data-variant="admin"]) .pill[data-tone="new"] {
+  background: rgba(200, 173, 138, 0.3);
+  color: #6b4710;
+}
+
+:global([data-variant="admin"]) .pill[data-tone="good"] {
+  background: #e4eedd;
+  color: #2f5a2d;
+}
+
+:global([data-variant="admin"]) .pill[data-tone="bad"] {
+  background: #f7e1db;
+  color: #8e2f20;
+}
+
+:global([data-variant="admin"]) .pill[data-tone="muted"] {
+  background: rgba(26, 22, 19, 0.07);
+  color: var(--brown);
+}
+
+/* The initial of a person, in a sand seal. */
+:global([data-variant="admin"]) .avatar {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(160deg, #dfcbac 0%, #c8ad8a 100%);
+  box-shadow:
+    0 0 0 4px rgba(200, 173, 138, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: #2b1d0a;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* ---- Forms ---- */
+
+:global([data-variant="admin"]) .field > label,
+:global([data-variant="admin"]) .field > legend {
+  color: var(--brown);
+}
+
+:global([data-variant="admin"]) .control {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgba(166, 141, 108, 0.45);
+  border-radius: 14px;
+}
+
+:global([data-variant="admin"]) .control:hover:not(:disabled) {
+  border-color: var(--sand-deep);
+}
+
+:global([data-variant="admin"]) .control:focus-visible {
+  border-color: var(--sand-deep);
+  box-shadow: 0 0 0 3px rgba(200, 173, 138, 0.45);
+}
+
+:global([data-variant="admin"]) .control[aria-invalid="true"] {
+  border-color: #b3402f;
+  box-shadow: 0 0 0 3px rgba(179, 64, 47, 0.14);
+}
+
+:global([data-variant="admin"]) select.control {
+  padding-right: 44px;
+  background-position: right 16px center;
+}
+
+:global([data-variant="admin"]) .textarea {
+  min-height: 120px;
+  padding: 12px 16px;
+}
+
+:global([data-variant="admin"]) .alert {
+  padding: 12px 16px;
+  border-radius: 14px;
+}
+
+/* ---- Dialog: the sign-in card, over a blurred ink backdrop ---- */
+
+:global([data-variant="admin"]) .dialog::backdrop {
+  transition:
+    background-color 0.35s ease,
+    backdrop-filter 0.35s ease,
+    overlay 0.35s allow-discrete,
+    display 0.35s allow-discrete;
+}
+
+:global([data-variant="admin"]) .dialog[open]::backdrop {
+  background: rgba(31, 27, 24, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  :global([data-variant="admin"]) .dialog[open]::backdrop {
+    background: rgba(31, 27, 24, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+:global([data-variant="admin"]) .dialogBody {
+  padding: 32px 32px 30px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 32px;
+  background: var(--ivory-soft);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 8px rgba(255, 255, 255, 0.06),
+    0 60px 90px -40px rgba(0, 0, 0, 0.8);
+}
+
+:global([data-variant="admin"]) .dialogTitle {
+  padding-top: 2px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.03em;
+}
+
+:global([data-variant="admin"]) .dialogText {
+  color: var(--brown);
+}
+
+:global([data-variant="admin"]) .dialogContent {
+  margin-top: 26px;
+}
+
+:global([data-variant="admin"]) .close {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: rgba(200, 173, 138, 0.16);
+  color: var(--brown);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+:global([data-variant="admin"]) .close:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+:global([data-variant="admin"]) .close:focus-visible {
+  outline-color: var(--sand-deep);
+}
+
+@media (max-width: 640px) {
+  /* The sheet that rises from the bottom edge keeps its soft top corners. */
+  :global([data-variant="admin"]) .dialogBody {
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-variant="admin"]) .page {
+    animation: none;
+  }
+
+  :global([data-variant="admin"]) .btn,
+  :global([data-variant="admin"]) .chip,
+  :global([data-variant="admin"]) .close,
+  :global([data-variant="admin"]) .dialog::backdrop {
+    transition: none;
+  }
+
+  :global([data-variant="admin"]) .btn:active:not(:disabled),
+  :global([data-variant="admin"]) .btnPrimary:hover:not(:disabled) {
+    transform: none;
   }
 }
 

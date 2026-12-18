@@ -3,8 +3,8 @@ import Link from "next/link";
 import StageTracker from "@/components/StageTracker";
 import WorkGallery from "@/components/WorkGallery";
 import { getClientWork } from "@/lib/dal";
-import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
-import { STAGES, formatDate, formatLongDate, mediaCount, type MediaItem } from "@/lib/dashboard";
+import { STAGES, formatDate, formatLongDate, mediaCount } from "@/lib/dashboard";
+import { workMedia } from "@/lib/work-media";
 import styles from "@/components/Dash.module.css";
 import area from "@/components/ClientArea.module.css";
 
@@ -17,21 +17,7 @@ export default async function ClientWorkPage({ params }: PageProps<"/client/work
   const stage = STAGES.find((entry) => entry.id === work.stage);
 
   // The work's videos first, then its photographs: the same items, in the same shape, as the client's home gallery.
-  const base = { project: work.title, shotOn: work.shotOn, note: work.note };
-  const items: MediaItem[] = [
-    ...(work.videos ?? []).map((src): MediaItem => ({
-      ...base,
-      src,
-      kind: "video",
-      label: VIDEO_LIBRARY.find((video) => video.src === src)?.title ?? work.title,
-    })),
-    ...work.photos.map((src, index): MediaItem => ({
-      ...base,
-      src,
-      kind: "photo",
-      label: PHOTO_LIBRARY.find((photo) => photo.src === src)?.alt ?? `${work.title}, photo ${index + 1}`,
-    })),
-  ];
+  const items = workMedia(work);
 
   return (
     <div className={styles.page}>

@@ -47,6 +47,41 @@
   color: var(--sand-deep);
 }
 
+/* How a client signs in, in the list. */
+.username {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* Marks a client who is a collaborator, with the name of the collaboration. */
+.collab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 2px 0 4px;
+  padding: 3px 12px 3px 10px;
+  border-radius: 9999px;
+  background: rgba(200, 173, 138, 0.24);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5b4a3a;
+  overflow-wrap: anywhere;
+}
+
+.collab::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sand-deep);
+}
+
 /* How many works the client has: a number and its label, side by side. */
 .works {
   display: flex;
@@ -75,6 +110,39 @@
   font-size: 13px;
   line-height: 19px;
   color: var(--brown);
+}
+
+/* The "is a collaborator" choice in the add form: the whole row is the button. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--c-line, var(--line));
+  border-radius: 14px;
+  background: #fff;
+  font-size: 15px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.toggle input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.toggle:has(input:checked) {
+  border-color: var(--sand-deep);
+  background: rgba(200, 173, 138, 0.14);
+}
+
+.toggle:has(input:focus-visible) {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
 }
 
 /* ---- A new access code, shown once ---- */
@@ -106,9 +174,21 @@
   gap: 8px;
   padding: 18px 20px;
   border: 1px dashed var(--sand-deep);
-  border-radius: 10px;
+  border-radius: 18px;
   background: var(--ivory-soft);
   min-width: 0;
+}
+
+/* The username above the code: the same face, smaller, because the code is what must not be misread. */
+.login {
+  display: block;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: clamp(17px, 5vw, 22px);
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .code {
@@ -124,8 +204,8 @@
 }
 
 .notice {
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
   background: rgba(201, 138, 43, 0.12);
   font-size: 14px;
   line-height: 21px;

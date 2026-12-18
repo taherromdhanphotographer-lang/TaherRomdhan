@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { DAY_CAPACITY, addDays, utcISO } from "@/lib/availability";
-import { getBookedDays } from "@/lib/db";
+import { getBookedDays } from "@/lib/store/reservations";
 
 /**
  * How many reservations hold each upcoming day, for the booking calendar: `{ capacity: 2, booked: { "2026-12-12": 1 } }`.
@@ -12,11 +12,10 @@ export async function GET() {
   await connection();
 
   try {
-    const booked = await getBookedDays();
     // A day or two back, to cover time zones; older days can never be booked again.
     const from = addDays(utcISO(new Date()), -1);
-    const upcoming = Object.fromEntries(Object.entries(booked).filter(([day]) => day >= from));
-    return NextResponse.json({ capacity: DAY_CAPACITY, booked: upcoming }, { headers: { "Cache-Control": "no-store" } });
+    const booked = await getBookedDays(from);
+    return NextResponse.json({ capacity: DAY_CAPACITY, booked }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[availability] could not read the bookings", error);
     return NextResponse.json({ error: "Availability is not available right now." }, { status: 500, headers: { "Cache-Control": "no-store" } });

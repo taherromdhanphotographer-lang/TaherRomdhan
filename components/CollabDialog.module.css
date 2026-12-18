@@ -119,12 +119,39 @@
   bottom: auto;
 }
 
-/* A film's tile in the strip of thumbnails: a play mark on dark. */
+/* A film's tile in the strip of thumbnails: its cover (or a frame of the film itself) with a play mark on it. */
 .thumb.filmThumb {
   display: grid;
   place-items: center;
   background: #1d1a18;
   color: #fff;
+}
+
+.filmFrame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playMark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(29, 26, 24, 0.62);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.playMark svg {
+  width: 14px;
+  height: 14px;
+  /* The triangle looks centred when it leans a little to the right. */
+  transform: translateX(1px);
 }
 
 .nav {

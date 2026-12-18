@@ -1,0 +1,119 @@
+/*
+ * The controls for uploading from the studio's computer, shared by the Collaborations and Gallery forms (components/UploadControls.tsx):
+ * a button to pick files that is also a place to drop them, the files on their way, and the note when something cannot be added.
+ */
+
+/* The button to pick files, and a place to drop them. */
+.drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  border: 1px dashed rgba(166, 141, 108, 0.55);
+  border-radius: 18px;
+  background: #fff;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.drop[data-over] {
+  border-color: var(--sand-deep);
+  background: rgba(200, 173, 138, 0.18);
+}
+
+.pick {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real input stays in place, invisible, so the keyboard reaches it; the label around it is the button. */
+.fileInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:focus-within {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 3px;
+  border-radius: 9999px;
+}
+
+.hint {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--placeholder);
+}
+
+/* Files on their way to the server, and the ones that did not arrive. */
+.transfers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--ivory);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.transfer[data-error] {
+  background: #fcefed;
+}
+
+.transferName {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transferError {
+  flex: 2 1 220px;
+  color: #8e2f20;
+}
+
+.progress {
+  flex: 1 1 120px;
+  height: 6px;
+  accent-color: var(--ink);
+}
+
+.percent {
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--brown);
+}
+
+.note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: #8e2f20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop {
+    transition: none;
+  }
+}

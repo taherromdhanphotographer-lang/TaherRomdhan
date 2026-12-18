@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { MAX_BOOKING_DAYS, addDays, checkDate, formatShortDates, resolveTime, utcISO } from "@/lib/availability";
 import { isValidAddress, isValidPhone } from "@/lib/booking";
 import { SESSION_TYPES } from "@/lib/content";
-import { addReservation } from "@/lib/db";
+import { addReservation } from "@/lib/store/reservations";
 import { POSES, poseById } from "@/lib/poses";
 
 const SESSION_VALUES: readonly string[] = SESSION_TYPES.map((type) => type.value);

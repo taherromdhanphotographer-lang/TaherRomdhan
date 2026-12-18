@@ -139,7 +139,18 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                     data-active={slide === active ? "" : undefined}
                     aria-hidden={slide === active ? undefined : true}
                   >
-                    {slide === active && collab && <video className={styles.film} src={film.src} aria-label={film.title} controls playsInline preload="metadata" />}
+                    {slide === active && collab && (
+                      // The cover is shown until the film is played. A film with no cover shows a frame of its own instead (the #t asks for one a moment in: a phone's browser paints nothing before play otherwise).
+                      <video
+                        className={styles.film}
+                        src={film.poster ? film.src : `${film.src}#t=0.1`}
+                        poster={film.poster}
+                        aria-label={film.title}
+                        controls
+                        playsInline
+                        preload="metadata"
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -221,7 +232,14 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                         aria-current={slide === active ? "true" : undefined}
                         onClick={() => setActive(slide)}
                       >
-                        <Icon path="M8 5.5v13l11-6.5z" />
+                        {film.poster ? (
+                          <Photo src={film.poster} alt="" sizes="120px" />
+                        ) : (
+                          <video className={styles.filmFrame} src={`${film.src}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
+                        )}
+                        <span className={styles.playMark}>
+                          <Icon path="M8 5.5v13l11-6.5z" />
+                        </span>
                       </button>
                     </li>
                   );

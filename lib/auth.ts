@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { toClient, type Client } from "./dashboard";
-import { readDb } from "./db";
 import { safeEqual } from "./secrets";
+import { getClientRecord } from "./store/clients";
 
 /**
  * Sign-in for the two dashboards.
@@ -96,7 +96,7 @@ export async function requireAdmin(): Promise<void> {
 export async function requireClient(): Promise<Client> {
   const session = await getSession();
   if (session?.role !== "client") redirect("/login");
-  const record = (await readDb()).clients.find((client) => client.id === session.clientId);
+  const record = await getClientRecord(session.clientId);
   if (!record) redirect("/login");
   return toClient(record);
 }
