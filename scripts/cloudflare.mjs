@@ -43,6 +43,27 @@ const present = ENV_FILES.filter((file) => existsSync(file));
 const fromFiles = {};
 for (const file of present) for (const [name, value] of Object.entries(parseEnvFile(file))) if (NEEDED(name)) fromFiles[name] = value;
 
+// The build prerenders the pages from the database, so it needs the database's address and key. Say so plainly, before a
+// two-minute build fails with a stack trace. Only names are printed here, never values.
+const seen = { ...fromFiles, ...process.env };
+const has = (name) => Boolean(seen[name]?.trim());
+const related = Object.keys(seen).filter((name) => /supa|^next_public|^session_secret|^admin_/i.test(name)).sort();
+console.log(`Variables the build can see (names only): ${related.length ? related.join(", ") : "none of the expected ones"}`);
+if (!has("SUPABASE_SERVICE_ROLE_KEY") || !(has("SUPABASE_URL") || has("NEXT_PUBLIC_SUPABASE_URL"))) {
+  console.error(
+    [
+      "",
+      "The build cannot start: the database variables are missing.",
+      `  SUPABASE_SERVICE_ROLE_KEY: ${has("SUPABASE_SERVICE_ROLE_KEY") ? "found" : "MISSING"}`,
+      `  SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL): ${has("SUPABASE_URL") || has("NEXT_PUBLIC_SUPABASE_URL") ? "found" : "MISSING"}`,
+      "On Cloudflare, add them under the Worker's Settings > Builds > Build variables and secrets (the list for the build),",
+      "not only under Settings > Variables and secrets (that one is for the running site). On your computer they come from .env.",
+      "",
+    ].join("\n"),
+  );
+  process.exit(1);
+}
+
 const moved = [];
 function putAside() {
   for (const file of present) {
