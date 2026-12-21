@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON body.", code: "invalid-json" }, { status: 400 });
   }
 
   const name = text(body.name, 120);
@@ -65,22 +65,22 @@ export async function POST(request: Request) {
   const poses = readPoses(body);
 
   if (!name) {
-    return NextResponse.json({ error: "Please enter your name." }, { status: 422 });
+    return NextResponse.json({ error: "Please enter your name.", code: "name" }, { status: 422 });
   }
   if (!phone || !isValidPhone(phone)) {
-    return NextResponse.json({ error: "A valid phone number is required." }, { status: 422 });
+    return NextResponse.json({ error: "A valid phone number is required.", code: "phone" }, { status: 422 });
   }
   if (!address || !isValidAddress(address)) {
-    return NextResponse.json({ error: "An address is required." }, { status: 422 });
+    return NextResponse.json({ error: "An address is required.", code: "address" }, { status: 422 });
   }
   if (sessionType === null || (sessionType && !SESSION_VALUES.includes(sessionType))) {
-    return NextResponse.json({ error: "Unknown session type." }, { status: 422 });
+    return NextResponse.json({ error: "Unknown session type.", code: "session-type" }, { status: 422 });
   }
   if (!dates || notes === null || timeSlot === null || (timeSlot && !resolveTime(timeSlot))) {
-    return NextResponse.json({ error: `Choose between 1 and ${MAX_BOOKING_DAYS} days.` }, { status: 422 });
+    return NextResponse.json({ error: `Choose between 1 and ${MAX_BOOKING_DAYS} days.`, code: "days" }, { status: 422 });
   }
   if (!poses) {
-    return NextResponse.json({ error: "One of the poses you chose is not available. Please choose again." }, { status: 422 });
+    return NextResponse.json({ error: "One of the poses you chose is not available. Please choose again.", code: "poses" }, { status: 422 });
   }
 
   // The visitor's calendar runs on their own clock, which can be a day ahead of or behind UTC.
@@ -91,7 +91,10 @@ export async function POST(request: Request) {
     const check = checkDate(day, today);
     if (!check.ok) {
       return NextResponse.json(
-        { error: check.reason === "invalid" ? "Invalid date or time." : "One of those dates is not available." },
+        {
+          error: check.reason === "invalid" ? "Invalid date or time." : "One of those dates is not available.",
+          code: check.reason === "invalid" ? "date-invalid" : "date-unavailable",
+        },
         { status: 422 },
       );
     }
@@ -115,7 +118,7 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("[reservation] could not save the request", error);
-    return NextResponse.json({ error: "We could not save your request. Please try again shortly." }, { status: 500 });
+    return NextResponse.json({ error: "We could not save your request. Please try again shortly.", code: "save-failed" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

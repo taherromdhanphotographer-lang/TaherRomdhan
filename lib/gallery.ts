@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
+import { unstable_cache } from "next/cache";
 import type { GalleryItem } from "./content";
 import { galleryView } from "./gallery-model";
 import { listGallery } from "./store/site";
@@ -15,11 +15,11 @@ export const GALLERY_TAG = "gallery";
 
 /**
  * The tabs and the project cards for the public gallery. Cached (so the home page stays static and
- * instant) and tagged, so the studio's changes expire it.
+ * instant) and tagged, so the studio's changes expire it. (`unstable_cache`, not `"use cache"`: the site
+ * runs on Cloudflare Workers through OpenNext, which does not support Cache Components yet.)
  */
-export async function getGallery(): Promise<{ categories: string[]; items: GalleryItem[] }> {
-  "use cache";
-  cacheTag(GALLERY_TAG);
-  cacheLife("max");
-  return galleryView(await listGallery());
-}
+export const getGallery: () => Promise<{ categories: string[]; items: GalleryItem[] }> = unstable_cache(
+  async () => galleryView(await listGallery()),
+  ["gallery"],
+  { tags: [GALLERY_TAG] },
+);

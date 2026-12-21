@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useEffectEvent, useState } from "react";
-import type { FormResult } from "@/app/admin/actions";
+import type { FormResult } from "@/app/(site)/admin/actions";
 import {
   deleteGalleryCategoryAction,
   deleteGalleryProjectAction,
@@ -11,7 +11,7 @@ import {
   moveGalleryProjectAction,
   saveGalleryCategoryAction,
   saveGalleryProjectAction,
-} from "@/app/admin/gallery-actions";
+} from "@/app/(site)/admin/gallery-actions";
 import { PHOTO_LIBRARY } from "@/lib/content";
 import {
   CATEGORY_NAME_MAX,

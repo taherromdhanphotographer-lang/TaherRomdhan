@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { deleteWorkAction, saveWorkAction, type FormResult } from "@/app/admin/actions";
+import { deleteWorkAction, saveWorkAction, type FormResult } from "@/app/(site)/admin/actions";
 import { localISO } from "@/lib/availability";
 import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
 import type { ClientWithWorks } from "@/lib/dal";

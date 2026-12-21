@@ -1,23 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   DAY_CAPACITY,
   addDays,
   addMonths,
+  dateFormats,
   daysInMonth,
   earliestBookable,
-  formatLongDate,
-  formatMonth,
   getDayStatus,
   latestBookable,
   weekdayOf,
   type DayRange,
   type DayStatus,
 } from "@/lib/availability";
+import { fill } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import styles from "./BookingCalendar.module.css";
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type BookingCalendarProps = {
   /** Today (ISO), according to the visitor's clock. */
@@ -32,22 +31,27 @@ type BookingCalendarProps = {
   onPick: (iso: string) => void;
 };
 
-/** What a screen reader hears after the date. */
-function describe(status: DayStatus, held: number): string {
-  switch (status) {
-    case "open":
-      return held > 0 ? `${held} of ${DAY_CAPACITY} places taken, still available` : "available";
-    case "full":
-      return "fully booked";
-    case "closed":
-      return "studio closed";
-    default:
-      return "not available to book";
-  }
-}
-
 /** Mondays-first month grid. Each day shows whether it can be booked. */
 export default function BookingCalendar({ today, range, picking, booked, onPick }: BookingCalendarProps) {
+  const { locale, dir, t } = useI18n();
+  const text = t.booking.calendar;
+  const rtl = dir === "rtl";
+  const format = useMemo(() => dateFormats(locale), [locale]);
+
+  /** What a screen reader hears after the date. */
+  const describe = (status: DayStatus, held: number): string => {
+    switch (status) {
+      case "open":
+        return held > 0 ? fill(text.dayHalf, { held, n: DAY_CAPACITY }) : text.dayAvailable;
+      case "full":
+        return text.dayFull;
+      case "closed":
+        return text.dayClosed;
+      default:
+        return text.dayUnavailable;
+    }
+  };
+
   const min = earliestBookable(today);
   const max = latestBookable(today);
 
@@ -82,8 +86,10 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const column = (weekdayOf(focusDay) + 6) % 7;
     let target: string | null = null;
-    if (event.key === "ArrowLeft") target = addDays(focusDay, -1);
-    else if (event.key === "ArrowRight") target = addDays(focusDay, 1);
+    // The arrow keys follow what is on screen: when the week runs right to left, the left arrow is the next day.
+    const step = rtl ? -1 : 1;
+    if (event.key === "ArrowLeft") target = addDays(focusDay, -step);
+    else if (event.key === "ArrowRight") target = addDays(focusDay, step);
     else if (event.key === "ArrowUp") target = addDays(focusDay, -7);
     else if (event.key === "ArrowDown") target = addDays(focusDay, 7);
     else if (event.key === "Home") target = addDays(focusDay, -column);
@@ -104,36 +110,36 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
     <div className={styles.calendar}>
       <div className={styles.head}>
         <h3 className={styles.month} aria-live="polite">
-          {formatMonth(month)}
+          {format.month(month)}
         </h3>
         <div className={styles.nav}>
           <button
             type="button"
             className={styles.navButton}
-            aria-label="Previous month"
+            aria-label={text.previousMonth}
             disabled={atFirstMonth}
             onClick={() => goToMonth(-1)}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m15 6-6 6 6 6" />
+              <path d={rtl ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6"} />
             </svg>
           </button>
           <button
             type="button"
             className={styles.navButton}
-            aria-label="Next month"
+            aria-label={text.nextMonth}
             disabled={atLastMonth}
             onClick={() => goToMonth(1)}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 6 6 6-6 6" />
+              <path d={rtl ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
             </svg>
           </button>
         </div>
       </div>
 
       <div className={`mono ${styles.weekdays}`} aria-hidden="true">
-        {WEEKDAYS.map((name) => (
+        {text.weekdays.map((name) => (
           <span key={name}>{name}</span>
         ))}
       </div>
@@ -144,7 +150,7 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
         ref={gridRef}
         className={styles.grid}
         role="group"
-        aria-label={formatMonth(month)}
+        aria-label={format.month(month)}
         onKeyDown={onKeyDown}
         onMouseLeave={() => setHover(null)}
       >
@@ -178,7 +184,7 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
               // Unavailable days stay focusable, so a screen reader can say why they are unavailable.
               aria-disabled={!selectable}
               tabIndex={iso === focusDay ? 0 : -1}
-              aria-label={`${formatLongDate(iso)}, ${describe(status, held)}${inRange ? ", selected" : ""}`}
+              aria-label={fill(inRange ? text.daySelectedLabel : text.dayLabel, { date: format.long(iso), state: describe(status, held) })}
               onClick={() => {
                 setCursor(iso);
                 if (selectable) onPick(iso);
@@ -199,15 +205,15 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
         })}
       </div>
 
-      <ul className={`mono ${styles.legend}`} aria-label="Key">
+      <ul className={`mono ${styles.legend}`} aria-label={text.key}>
         <li data-status="open">
-          <span className={styles.swatch} aria-hidden="true" /> Available
+          <span className={styles.swatch} aria-hidden="true" /> {text.available}
         </li>
         <li data-status="half">
-          <span className={styles.swatch} aria-hidden="true" /> 1/{DAY_CAPACITY} booked, still open
+          <span className={styles.swatch} aria-hidden="true" /> {fill(text.half, { n: DAY_CAPACITY })}
         </li>
         <li data-status="full">
-          <span className={styles.swatch} aria-hidden="true" /> Fully booked
+          <span className={styles.swatch} aria-hidden="true" /> {text.full}
         </li>
       </ul>
     </div>

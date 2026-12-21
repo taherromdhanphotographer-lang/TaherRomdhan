@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
-import { addBookingAction, setReservationDone, setReservationStatus } from "@/app/admin/actions";
+import { addBookingAction, setReservationDone, setReservationStatus } from "@/app/(site)/admin/actions";
 import {
   addDays,
   addMonths,

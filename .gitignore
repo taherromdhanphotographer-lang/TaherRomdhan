@@ -6,6 +6,7 @@
 
 # next.js build output
 /.next/
+/.open-next/
 /out/
 /build
 next-env.d.ts
@@ -18,6 +19,7 @@ next-env.d.ts
 
 # environment variables / secrets
 .env
+.dev.vars*
 .env.*
 !.env.example
 
@@ -43,3 +45,10 @@ desktop.ini
 
 # Claude Code local files
 .claude/settings.local.json
+
+# Cloudflare
+/.wrangler/
+cloudflare-env.d.ts
+
+# Big test films for trying the dashboard locally (300 MB: too big for GitHub, and not deployed)
+/public/videos/Screen Recordings/

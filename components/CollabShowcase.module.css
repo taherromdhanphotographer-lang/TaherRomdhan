@@ -181,6 +181,24 @@
   }
 }
 
+/* Right to left, the rows arrive from the right (from the left they would stick out past the screen edge,
+   which is the side a right-to-left page can scroll to). */
+@keyframes row-in-rtl {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html[dir="rtl"] .row {
+  animation-name: row-in-rtl;
+}
+
 .rowButton {
   position: relative;
   display: grid;
@@ -188,11 +206,12 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 14px 12px 14px 18px;
+  padding-block: 14px;
+  padding-inline: 18px 12px;
   border-radius: 24px;
   border: 0;
   background: transparent;
-  text-align: left;
+  text-align: start;
   /* Rows that are not the active one step back. */
   color: #8a8178;
   transition:
@@ -219,7 +238,7 @@
 .rowButton::after {
   content: "";
   position: absolute;
-  left: 8px;
+  inset-inline-start: 8px;
   top: 50%;
   width: 3px;
   height: 46%;
@@ -231,7 +250,7 @@
 
 .row[data-active] .rowButton {
   color: var(--ink);
-  padding-left: 24px;
+  padding-inline-start: 24px;
 }
 
 .row[data-active] .rowButton::after {
@@ -323,6 +342,15 @@
 }
 
 .row[data-active] .go svg {
+  transform: rotate(0deg);
+}
+
+/* Right to left, the arrow (drawn pointing left, see Arrow in CollabShowcase.tsx) rests tilted up and to the left. */
+html[dir="rtl"] .go svg {
+  transform: rotate(45deg);
+}
+
+html[dir="rtl"] .row[data-active] .go svg {
   transform: rotate(0deg);
 }
 
@@ -544,6 +572,8 @@
 }
 
 .summary {
+  /* The studio's own sentence: its direction follows its words, so a full stop stays at its end in any page language. */
+  unicode-bidi: plaintext;
   max-width: 40ch;
   font-size: 14px;
   line-height: 21px;
@@ -589,6 +619,10 @@
 
 .stage:hover .viewArrow {
   transform: translateX(3px);
+}
+
+html[dir="rtl"] .stage:hover .viewArrow {
+  transform: translateX(-3px);
 }
 
 /* ---- Responsive ---- */
@@ -658,14 +692,15 @@
   .rowButton {
     grid-template-columns: 84px minmax(0, 1fr) 44px;
     gap: 14px;
-    padding: 10px 14px 10px 10px;
+    padding-block: 10px;
+    padding-inline: 10px 14px;
     border-radius: 26px;
     color: var(--ink);
   }
 
   /* On phones every card is equal: nothing is "active", so the active styles are switched off. */
   .row[data-active] .rowButton {
-    padding-left: 10px;
+    padding-inline-start: 10px;
   }
 
   .rowButton::after {
@@ -709,6 +744,11 @@
   }
 
   .row[data-active] .go svg {
+    transform: none;
+  }
+
+  html[dir="rtl"] .go svg,
+  html[dir="rtl"] .row[data-active] .go svg {
     transform: none;
   }
 }

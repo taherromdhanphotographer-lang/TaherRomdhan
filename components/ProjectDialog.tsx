@@ -11,7 +11,9 @@ import {
   type MouseEvent,
   type TouchEvent,
 } from "react";
-import { SITE, type GalleryItem } from "@/lib/content";
+import type { GalleryItem } from "@/lib/content";
+import { fill, plural } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import Photo from "./Photo";
 import styles from "./ProjectDialog.module.css";
 
@@ -71,15 +73,19 @@ type PageProps = {
  * and the page number in the foot margin.
  */
 function Page({ side, project, index, decorative, shade }: PageProps) {
+  const { locale, dir, t } = useI18n();
+  const book = t.gallery.book;
   const image = project.images[index];
   return (
     <div
       className={`${styles.page} ${side === "left" ? styles.pageLeft : styles.pageRight}`}
+      // The book itself is drawn left to right (its spine, its turning leaf); the words on the pages are not.
+      dir={dir}
       data-shade={shade}
       aria-hidden={decorative ? true : undefined}
     >
       <p className={`mono ${styles.runningHead}`} aria-hidden="true">
-        {side === "left" ? `${SITE.name} · Project ${project.number}` : project.title}
+        {side === "left" ? fill(book.runningHead, { name: t.brand.name, number: project.number }) : project.title}
       </p>
 
       {image ? (
@@ -93,11 +99,9 @@ function Page({ side, project, index, decorative, shade }: PageProps) {
         </>
       ) : (
         <div className={`${styles.print} ${styles.closing}`} aria-hidden="true">
-          <span className={styles.fin}>Fin</span>
+          <span className={styles.fin}>{book.fin}</span>
           <span className={styles.rule} />
-          <span className="mono">
-            {project.category} · {project.images.length} photographs
-          </span>
+          <span className="mono">{fill(plural(book.closing, project.images.length, locale), { category: project.category })}</span>
         </div>
       )}
     </div>
@@ -114,6 +118,8 @@ function Page({ side, project, index, decorative, shade }: PageProps) {
  * the inert page behind it.
  */
 export default function ProjectDialog({ project, onClose }: ProjectDialogProps) {
+  const { t } = useI18n();
+  const book = t.gallery.book;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<number | null>(null);
   const twoPages = useSyncExternalStore(subscribeLayout, isTwoPages, () => true);
@@ -233,7 +239,7 @@ export default function ProjectDialog({ project, onClose }: ProjectDialogProps) 
       {shown && (
         <div className={styles.frame}>
           {/* First in the DOM so it is the first thing keyboard focus lands on. */}
-          <button type="button" className={styles.close} aria-label="Close project" onClick={onClose}>
+          <button type="button" className={styles.close} aria-label={book.close} onClick={onClose}>
             <Icon path="M6 6l12 12M18 6 6 18" />
           </button>
 
@@ -242,12 +248,13 @@ export default function ProjectDialog({ project, onClose }: ProjectDialogProps) 
           </h2>
           <p className="sr-only" aria-live="polite">
             {shownFrom === shownTo
-              ? `Photograph ${shownFrom} of ${count}`
-              : `Photographs ${shownFrom} and ${shownTo} of ${count}`}
+              ? fill(book.oneSpread, { a: shownFrom, n: count })
+              : fill(book.twoSpread, { a: shownFrom, b: shownTo, n: count })}
           </p>
 
           <div
             className={styles.book}
+            dir="ltr"
             style={{ "--flip": `${FLIP_MS}ms` } as CSSProperties}
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
@@ -294,7 +301,7 @@ export default function ProjectDialog({ project, onClose }: ProjectDialogProps) 
             <button
               type="button"
               className={`${styles.nav} ${styles.prev}`}
-              aria-label="Previous page"
+              aria-label={book.previous}
               disabled={at <= 0}
               onClick={() => go(-1)}
             >
@@ -303,7 +310,7 @@ export default function ProjectDialog({ project, onClose }: ProjectDialogProps) 
             <button
               type="button"
               className={`${styles.nav} ${styles.next}`}
-              aria-label="Next page"
+              aria-label={book.next}
               disabled={at >= last}
               onClick={() => go(1)}
             >

@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { createClientAction, deleteClientAction, resetClientCodeAction, type FormResult } from "@/app/admin/actions";
+import { createClientAction, deleteClientAction, resetClientCodeAction, type FormResult } from "@/app/(site)/admin/actions";
 import { SITE } from "@/lib/content";
 import { formatDate, initials, suggestUsername, type Client } from "@/lib/dashboard";
 import { fold, matchesTerms, searchTerms } from "@/lib/search";

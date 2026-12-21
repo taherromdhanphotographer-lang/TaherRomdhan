@@ -164,14 +164,48 @@ button {
 
 .sr-only {
   position: absolute;
+  /* Anchored on the left: with no offset a right-to-left page would park it on the right edge. No negative side margin either, which would push 1px past the left edge, where a right-to-left page can scroll. */
+  left: 0;
   width: 1px;
   height: 1px;
-  margin: -1px;
+  margin: -1px 0 0;
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* ------------------------------------------------- Right-to-left pages (Arabic) */
+
+/*
+ * The Arabic pages (app/(ar)/layout.tsx) set <html dir="rtl">, which already mirrors every flex and grid row and
+ * every text-align: start. These rules cover what direction does not reach.
+ */
+html[dir="rtl"] {
+  /* The Arabic layout loads one family for the interface (--font-sans); the headings and the small labels use it too. */
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
+}
+
+/* Arabic letters join to their neighbours: spacing them out pulls the words apart, and there are no capitals to switch on. */
+html[dir="rtl"] *,
+html[dir="rtl"] *::before,
+html[dir="rtl"] *::after {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* Arabic letters are taller and carry marks above and below: the tight line height of the Latin headings would clip them. */
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4 {
+  line-height: 1.35;
+}
+
+html[dir="rtl"] body {
+  line-height: 1.7;
 }
 
 @media (prefers-reduced-motion: reduce) {

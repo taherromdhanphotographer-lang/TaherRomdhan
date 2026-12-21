@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { setReservationStatus } from "@/app/admin/actions";
+import { setReservationStatus } from "@/app/(site)/admin/actions";
 import { DAY_CAPACITY, describeDays, describeTime, formatShortDate } from "@/lib/availability";
 import { SESSION_TYPES } from "@/lib/content";
 import { formatLongDate, reservationDates, timeAgo, type ReservationRecord, type ReservationStatus } from "@/lib/dashboard";

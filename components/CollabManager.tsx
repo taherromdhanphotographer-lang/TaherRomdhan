@@ -10,7 +10,7 @@ import {
   moveCollaborationAction,
   saveCollaborationAction,
   type FormResult,
-} from "@/app/admin/actions";
+} from "@/app/(site)/admin/actions";
 import { PHOTO_LIBRARY, type Collaboration } from "@/lib/content";
 import type { UploadRecord } from "@/lib/dashboard";
 import { moveWithin } from "@/lib/gallery-model";

@@ -303,6 +303,8 @@
 }
 
 .summary {
+  /* The studio's own sentence: its direction follows its words, so a full stop stays at its end in any page language. */
+  unicode-bidi: plaintext;
   max-width: 40ch;
   font-size: 18px;
   line-height: 28px;

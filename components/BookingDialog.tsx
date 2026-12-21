@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { describeDays, formatLongDate, localISO, pickDay, rangeDays, type Picked } from "@/lib/availability";
+import { MAX_BOOKING_DAYS, dateFormats, describeDays, localISO, pickDay, rangeDays, type Picked, type PickProblem } from "@/lib/availability";
 import { isValidAddress, isValidPhone } from "@/lib/booking";
-import { posesOf, poseSrc, type PoseGroup } from "@/lib/poses";
+import { fill, plural } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n/types";
+import { posesOf, poseSrc, type Pose, type PoseGroup } from "@/lib/poses";
 import BookingCalendar from "./BookingCalendar";
+import { useI18n } from "./I18nProvider";
 import PoseSwiper, { type Swipe } from "./PoseSwiper";
 import styles from "./BookingDialog.module.css";
 
@@ -17,25 +20,13 @@ type Step = 1 | 2 | 3 | 4;
 /** The step where the request is sent: the last one before the confirmation. */
 const LAST_INPUT_STEP: Step = 3;
 
-const STEPS: { step: Step; label: string }[] = [
-  { step: 1, label: "Date" },
-  { step: 2, label: "Details" },
-  { step: 3, label: "Poses" },
-  { step: 4, label: "Done" },
-];
-
-const HEADINGS: Record<Step, { title: string; hint: string }> = {
-  1: {
-    title: "Choose your days",
-    hint: "Click the first day, then the last day of your interval, or just one day. We will agree the exact time together.",
-  },
-  2: { title: "Your details", hint: "Where are you, and how can we reach you?" },
-  3: {
-    title: "Choose your poses",
-    hint: "Swipe right on the poses you love, left on the ones you don't. This step is optional: we will plan the shoot together.",
-  },
-  4: { title: "Request received", hint: "Thank you. Here is what happens next." },
-};
+/** The steps of the progress bar, with the key of each one's name in the dictionary. */
+const STEPS = [
+  { step: 1, key: "date" },
+  { step: 2, key: "details" },
+  { step: 3, key: "poses" },
+  { step: 4, key: "done" },
+] as const;
 
 /** How many pictures the confirmation shows before it says "+ n more". */
 const DONE_THUMBS = 8;
@@ -45,11 +36,11 @@ type Errors = Partial<Record<keyof Fields, string>>;
 
 const EMPTY_FIELDS: Fields = { name: "", address: "", phone: "", notes: "" };
 
-function validate(fields: Fields): Errors {
+function validate(fields: Fields, messages: Dictionary["booking"]["validation"]): Errors {
   const errors: Errors = {};
-  if (!fields.name.trim()) errors.name = "Please enter your name.";
-  if (!isValidPhone(fields.phone.trim())) errors.phone = "Enter a valid phone number.";
-  if (!isValidAddress(fields.address)) errors.address = "Please enter your address.";
+  if (!fields.name.trim()) errors.name = messages.name;
+  if (!isValidPhone(fields.phone.trim())) errors.phone = messages.phone;
+  if (!isValidAddress(fields.address)) errors.address = messages.address;
   return errors;
 }
 
@@ -87,6 +78,13 @@ function Icon({ path, size = 20 }: { path: string; size?: number }) {
 /* ------------------------------------------------------------ The flow */
 
 function BookingFlow({ onClose }: { onClose: () => void }) {
+  const { locale, dir, t } = useI18n();
+  const text = t.booking;
+  const format = useMemo(() => dateFormats(locale), [locale]);
+  /** "3 days", in the page's language. */
+  const daysLabel = useCallback((count: number) => plural(text.days, count, locale), [text.days, locale]);
+  /** A pose's title in the page's language (English uses the one in lib/poses.ts). */
+  const titleOf = (pose: Pose) => text.swiper.titles[pose.id] ?? pose.title;
   const uid = useId();
   // Only ever rendered in the browser (after the button is pressed), so reading the clock is safe.
   const [today] = useState(() => localISO(new Date()));
@@ -154,9 +152,18 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const poses = useMemo(() => swipes.filter((swipe) => swipe.like).map((swipe) => swipe.id), [swipes]);
   const chosenPoses = useMemo(() => posesOf(poses), [poses]);
 
+  /** Why a click on the calendar was refused, in words. */
+  const describeProblem = (problem: PickProblem): string => {
+    if (problem.kind === "tooLong") {
+      return fill(text.problems.tooLong, { max: problem.max, date: format.short(problem.lastDay) });
+    }
+    const why = (day: string, status: "full" | "closed" | "unavailable") => fill(text.problems[status], { date: format.short(day) });
+    return fill(problem.kind === "day" ? text.problems.day : text.problems.blocked, { why: why(problem.day, problem.status) });
+  };
+
   const pick = (iso: string) => {
     const { problem, ...next } = pickDay(picked, iso, today, booked);
-    setNotice(problem ?? null);
+    setNotice(problem ? describeProblem(problem) : null);
     if (problem) return;
     setPicked(next);
     // On a phone the chosen days sit below the calendar: bring them into view (no-op when already visible).
@@ -179,7 +186,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   /** Step 2 only checks the details: the request is sent from the last step, once the poses are chosen. */
   function continueToPoses(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problems = validate(fields);
+    const problems = validate(fields, text.validation);
     setErrors(problems);
     const firstProblem = (["name", "phone", "address"] as const).find((key) => problems[key]);
     if (firstProblem) {
@@ -187,6 +194,38 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
       return;
     }
     goTo(3);
+  }
+
+  /** The words for a refused request: which of the chosen days went, in the page's language. */
+  function conflictMessage(data: { reason?: string; dates?: string[] } | null): string {
+    const taken = (data?.dates ?? []).map((day) => format.short(day)).join(" · ");
+    if (!taken) return text.errors.taken;
+    if (data?.reason === "duplicate") return fill(text.errors.duplicate, { dates: taken });
+    return fill((data?.dates?.length ?? 0) > 1 ? text.errors.takenMany : text.errors.takenOne, { dates: taken });
+  }
+
+  /** The words for any other answer of the reservation API, by the `code` it gives. */
+  function failureMessage(code: string | undefined): string {
+    switch (code) {
+      case "name":
+        return text.validation.name;
+      case "phone":
+        return text.validation.phone;
+      case "address":
+        return text.validation.address;
+      case "days":
+        return fill(text.errors.days, { max: MAX_BOOKING_DAYS });
+      case "poses":
+        return text.errors.poses;
+      case "date-invalid":
+        return text.errors.invalidDate;
+      case "date-unavailable":
+        return text.errors.unavailable;
+      case "save-failed":
+        return text.errors.save;
+      default:
+        return text.errors.generic;
+    }
   }
 
   async function submit() {
@@ -212,40 +251,43 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
       } else if (response.status === 409) {
         // Someone took a day first (or this phone number already asked for it): nothing was saved.
         // Show the real counts again and let the visitor choose again.
-        const data: { error?: string } | null = await response.json().catch(() => null);
+        const data: { reason?: string; dates?: string[] } | null = await response.json().catch(() => null);
         showCounts(await fetchBooked());
         setPicked({ range: null, picking: false });
-        setNotice(data?.error ?? "Some of those days have just been taken. Please choose again.");
+        setNotice(conflictMessage(data));
         goTo(1);
       } else {
-        const data: { error?: string } | null = await response.json().catch(() => null);
-        setServerError(data?.error ?? "Something went wrong. Please try again.");
+        const data: { code?: string } | null = await response.json().catch(() => null);
+        setServerError(failureMessage(data?.code));
       }
     } catch {
-      setServerError("We could not reach the server. Check your connection and try again.");
+      setServerError(text.errors.network);
     } finally {
       setSending(false);
     }
   }
 
-  const heading = HEADINGS[step];
+  const heading = text.headings[step];
+  // The arrows of the foot point the way the steps go: forward is to the right in English and to the left in Arabic.
+  const forward = dir === "rtl" ? "M19 12H5m6-6-6 6 6 6" : "M5 12h14m-6-6 6 6-6 6";
+  const backward = dir === "rtl" ? "M5 12h14m-6-6 6 6-6 6" : "M19 12H5m6-6-6 6 6 6";
   const firstName = fields.name.trim().split(/\s+/)[0];
 
   return (
     <div className={styles.frame}>
       {/* First in the DOM so it is the first thing keyboard focus lands on. */}
-      <button type="button" className={styles.close} aria-label="Close reservation" onClick={onClose}>
+      <button type="button" className={styles.close} aria-label={text.close} onClick={onClose}>
         <Icon path="M6 6l12 12M18 6 6 18" />
       </button>
 
       <header className={styles.head}>
-        <p className="mono eyebrow">Reserve a session</p>
+        <p className="mono eyebrow">{text.eyebrow}</p>
         <h2 id={`${uid}-title`} ref={headingRef} tabIndex={-1} className={styles.title}>
           {heading.title}
         </h2>
         <p className={styles.hint}>{heading.hint}</p>
 
-        <ol className={styles.steps} aria-label="Progress">
+        <ol className={styles.steps} aria-label={text.progress}>
           {STEPS.map((item) => {
             const state = item.step < step ? "done" : item.step === step ? "current" : "next";
             return (
@@ -253,7 +295,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                 <span className={styles.stepDot}>
                   {state === "done" ? <Icon path="m5 12.5 4.5 4.5L19 7.5" size={14} /> : item.step}
                 </span>
-                <span className={`mono ${styles.stepLabel}`}>{item.label}</span>
+                <span className={`mono ${styles.stepLabel}`}>{text.steps[item.key]}</span>
               </li>
             );
           })}
@@ -276,25 +318,25 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
                 {range ? (
                   <>
-                    <p className="mono eyebrow">{days.length > 1 ? "Your interval" : "Selected day"}</p>
+                    <p className="mono eyebrow">{days.length > 1 ? text.yourInterval : text.selectedDay}</p>
                     <p className={styles.chosenDate}>
-                      {formatLongDate(range.from)}
-                      {days.length > 1 && <span className={styles.chosenTo}>to {formatLongDate(range.to)}</span>}
+                      {format.long(range.from)}
+                      {days.length > 1 && <span className={styles.chosenTo}>{fill(text.intervalTo, { date: format.long(range.to) })}</span>}
                     </p>
                     <p className={`mono ${styles.chosenMeta}`} aria-live="polite">
-                      {days.length === 1 ? "1 day" : `${days.length} days`}
-                      {picking ? " · now pick the last day, or continue with this day" : ""}
+                      {daysLabel(days.length)}
+                      {picking ? text.pickLast : ""}
                     </p>
                     <button type="button" className={`${styles.link} ${styles.startOver}`} onClick={startOver}>
-                      Start over
+                      {text.startOver}
                     </button>
 
                     <div className={styles.agree}>
                       <span className={styles.agreeIcon}>
                         <Icon path="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" size={22} />
                       </span>
-                      <p className={styles.agreeTitle}>No need to choose a time</p>
-                      <p className={styles.agreeText}>Just pick the day. We will get in touch to agree the exact time with you.</p>
+                      <p className={styles.agreeTitle}>{text.noTimeTitle}</p>
+                      <p className={styles.agreeText}>{text.noTimeText}</p>
                     </div>
                   </>
                 ) : (
@@ -302,18 +344,13 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                     <span className={styles.emptyIcon}>
                       <Icon path="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" size={26} />
                     </span>
-                    <p className={styles.emptyTitle}>Pick your first day</p>
-                    <p className={styles.emptyText}>
-                      Then pick the last day to book an interval, or continue with just one day. Each day takes two reservations: a day
-                      marked 1/2 can still be booked.
-                    </p>
+                    <p className={styles.emptyTitle}>{text.pickFirstTitle}</p>
+                    <p className={styles.emptyText}>{text.pickFirstText}</p>
                   </div>
                 )}
 
                 {availability === "error" && (
-                  <p className={styles.softNote}>
-                    We could not check which days are taken. You can still choose: we will tell you if a day has gone.
-                  </p>
+                  <p className={styles.softNote}>{text.availabilityError}</p>
                 )}
               </div>
             </div>
@@ -326,18 +363,18 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                   <Icon path="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" size={22} />
                 </span>
                 <span className={styles.summaryText}>
-                  <strong>{describeDays(days)}</strong>
-                  <span className="mono">Time agreed with you afterwards</span>
+                  <strong>{describeDays(days, format.short, daysLabel)}</strong>
+                  <span className="mono">{text.timeAgreed}</span>
                 </span>
                 <button type="button" className={styles.link} onClick={() => goTo(1)}>
-                  Change
+                  {text.change}
                 </button>
               </div>
 
               <div className={styles.row}>
                 <div className={styles.field}>
                   <label htmlFor={`${uid}-name`} className="mono eyebrow">
-                    Full name
+                    {text.fullName}
                   </label>
                   <input
                     id={`${uid}-name`}
@@ -345,7 +382,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                     type="text"
                     autoComplete="name"
                     maxLength={120}
-                    placeholder="Camille Laurent"
+                    placeholder={text.fullNamePlaceholder}
                     value={fields.name}
                     onChange={(event) => update("name", event.target.value)}
                     aria-invalid={errors.name ? true : undefined}
@@ -360,15 +397,17 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
                 <div className={styles.field}>
                   <label htmlFor={`${uid}-phone`} className="mono eyebrow">
-                    Phone
+                    {text.phone}
                   </label>
                   <input
                     id={`${uid}-phone`}
                     className={styles.control}
                     type="tel"
+                    // A phone number is read left to right in every language.
+                    dir="ltr"
                     autoComplete="tel"
                     maxLength={30}
-                    placeholder="+216 22 345 678"
+                    placeholder={text.phonePlaceholder}
                     value={fields.phone}
                     onChange={(event) => update("phone", event.target.value)}
                     aria-required="true"
@@ -385,7 +424,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
               <div className={styles.field}>
                 <label htmlFor={`${uid}-address`} className="mono eyebrow">
-                  Address
+                  {text.address}
                 </label>
                 <input
                   id={`${uid}-address`}
@@ -393,7 +432,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                   type="text"
                   autoComplete="street-address"
                   maxLength={200}
-                  placeholder="Street, city"
+                  placeholder={text.addressPlaceholder}
                   value={fields.address}
                   onChange={(event) => update("address", event.target.value)}
                   aria-required="true"
@@ -409,13 +448,13 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
               <div className={styles.field}>
                 <label htmlFor={`${uid}-notes`} className="mono eyebrow">
-                  Anything we should know? <span className={styles.optional}>(optional)</span>
+                  {text.notes} <span className={styles.optional}>{text.optional}</span>
                 </label>
                 <textarea
                   id={`${uid}-notes`}
                   className={`${styles.control} ${styles.textarea}`}
                   maxLength={2000}
-                  placeholder="Location, mood, number of people…"
+                  placeholder={text.notesPlaceholder}
                   value={fields.notes}
                   onChange={(event) => update("notes", event.target.value)}
                 />
@@ -445,38 +484,42 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
               </span>
 
               <p className={styles.doneLead}>
-                {firstName ? `Thank you, ${firstName}.` : "Thank you."} Your reservation request has been received.
+                {firstName ? fill(text.thankYouNamed, { name: firstName }) : text.thankYou} {text.received}
               </p>
 
               <dl className={styles.receipt}>
                 <div>
-                  <dt className="mono eyebrow">{days.length === 1 ? "Date" : "Dates"}</dt>
-                  <dd>{describeDays(days, formatLongDate)}</dd>
+                  <dt className="mono eyebrow">{days.length === 1 ? text.receipt.date : text.receipt.dates}</dt>
+                  <dd>{describeDays(days, format.long, daysLabel)}</dd>
                 </div>
                 <div>
-                  <dt className="mono eyebrow">Time</dt>
-                  <dd>To be agreed with you</dd>
+                  <dt className="mono eyebrow">{text.receipt.time}</dt>
+                  <dd>{text.receipt.toBeAgreed}</dd>
                 </div>
                 <div>
-                  <dt className="mono eyebrow">We will call</dt>
-                  <dd className={styles.breakable}>{fields.phone.trim()}</dd>
+                  <dt className="mono eyebrow">{text.receipt.weWillCall}</dt>
+                  <dd className={styles.breakable} dir="ltr">
+                    {fields.phone.trim()}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="mono eyebrow">Address</dt>
-                  <dd className={styles.breakable}>{fields.address.trim()}</dd>
+                  <dt className="mono eyebrow">{text.receipt.address}</dt>
+                  <dd className={styles.breakable} dir="auto">
+                    {fields.address.trim()}
+                  </dd>
                 </div>
                 <div className={styles.receiptWide}>
-                  <dt className="mono eyebrow">Poses</dt>
+                  <dt className="mono eyebrow">{text.receipt.poses}</dt>
                   <dd>
                     {chosenPoses.length === 0 ? (
-                      "None chosen: we will plan them together"
+                      text.receipt.noPoses
                     ) : (
                       <>
-                        {chosenPoses.length === 1 ? "1 pose" : `${chosenPoses.length} poses`} chosen
-                        <ul className={styles.doneThumbs} aria-label="Your poses">
+                        {plural(text.receipt.posesChosen, chosenPoses.length, locale)}
+                        <ul className={styles.doneThumbs} aria-label={text.receipt.posesLabel}>
                           {chosenPoses.slice(0, DONE_THUMBS).map((pose) => (
-                            <li key={pose.id} className={styles.doneThumb} title={pose.title}>
-                              <Image src={poseSrc(pose.id)} alt={pose.title} fill sizes="56px" className={styles.poseImage} />
+                            <li key={pose.id} className={styles.doneThumb} title={titleOf(pose)}>
+                              <Image src={poseSrc(pose.id)} alt={titleOf(pose)} fill sizes="56px" className={styles.poseImage} />
                             </li>
                           ))}
                           {chosenPoses.length > DONE_THUMBS && (
@@ -489,7 +532,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                 </div>
               </dl>
 
-              <p className={styles.doneNote}>We will call you to confirm your session.</p>
+              <p className={styles.doneNote}>{text.doneNote}</p>
             </div>
           )}
         </div>
@@ -499,7 +542,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         {step === 1 && (
           <>
             <p className={styles.footNote} aria-live="polite">
-              {range ? <strong>{describeDays(days)}</strong> : "Select your days"}
+              {range ? <strong>{describeDays(days, format.short, daysLabel)}</strong> : text.selectDays}
             </p>
             <button
               type="button"
@@ -511,8 +554,8 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                 goTo(2);
               }}
             >
-              Continue
-              <Icon path="M5 12h14m-6-6 6 6-6 6" size={18} />
+              {text.continue}
+              <Icon path={forward} size={18} />
             </button>
           </>
         )}
@@ -520,12 +563,12 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         {step === 2 && (
           <>
             <button type="button" className={styles.secondary} onClick={() => goTo(1)}>
-              <Icon path="M19 12H5m6-6-6 6 6 6" size={18} />
-              Back
+              <Icon path={backward} size={18} />
+              {text.back}
             </button>
             <button type="submit" form={`${uid}-form`} className={styles.primary}>
-              Continue
-              <Icon path="M5 12h14m-6-6 6 6-6 6" size={18} />
+              {text.continue}
+              <Icon path={forward} size={18} />
             </button>
           </>
         )}
@@ -533,8 +576,8 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         {step === LAST_INPUT_STEP && (
           <>
             <button type="button" className={styles.secondary} onClick={() => goTo(2)} disabled={sending}>
-              <Icon path="M19 12H5m6-6-6 6 6 6" size={18} />
-              Back
+              <Icon path={backward} size={18} />
+              {text.back}
             </button>
             {serverError ? (
               <p role="alert" className={`${styles.footNote} ${styles.footMiddle} ${styles.footError}`}>
@@ -543,16 +586,17 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
             ) : (
               <p className={`${styles.footNote} ${styles.footMiddle}`} aria-live="polite">
                 {poses.length === 0 ? (
-                  "No pose liked yet (optional)"
+                  text.noPoseLiked
                 ) : (
-                  <>
-                    <strong>{poses.length === 1 ? "1 pose" : `${poses.length} poses`}</strong> liked
-                  </>
+                  // "2 poses liked": the count is in bold, the rest of the sentence is not.
+                  text.posesLiked.split("{count}").flatMap((part, index) =>
+                    index === 0 ? [part] : [<strong key="count">{plural(text.poses, poses.length, locale)}</strong>, part],
+                  )
                 )}
               </p>
             )}
             <button type="button" className={styles.primary} disabled={sending} onClick={submit}>
-              {sending ? "Sending…" : "Confirm reservation"}
+              {sending ? text.sending : text.confirm}
               {!sending && <Icon path="m5 12.5 4.5 4.5L19 7.5" size={18} />}
             </button>
           </>
@@ -560,7 +604,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
         {step === 4 && (
           <button type="button" className={`${styles.primary} ${styles.footEnd}`} onClick={onClose}>
-            Close
+            {text.closeButton}
           </button>
         )}
       </footer>
@@ -583,6 +627,7 @@ type BookingDialogProps = {
  * so a stray click cannot throw away a half-filled form.
  */
 export default function BookingDialog({ open, session, onClose }: BookingDialogProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -593,7 +638,7 @@ export default function BookingDialog({ open, session, onClose }: BookingDialogP
   }, [open]);
 
   return (
-    <dialog ref={dialogRef} id={BOOKING_DIALOG_ID} className={styles.dialog} aria-label="Reserve a session" onClose={onClose}>
+    <dialog ref={dialogRef} id={BOOKING_DIALOG_ID} className={styles.dialog} aria-label={t.booking.dialogLabel} onClose={onClose}>
       {session > 0 && <BookingFlow key={session} onClose={onClose} />}
     </dialog>
   );

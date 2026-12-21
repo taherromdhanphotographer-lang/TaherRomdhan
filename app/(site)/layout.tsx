@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Norican, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
-import { SITE } from "@/lib/content";
-import "./globals.css";
+import { getDictionary } from "@/lib/i18n";
+import "../globals.css";
 
 // Headings / logo
 const display = Plus_Jakarta_Sans({
@@ -44,10 +44,9 @@ const mono = Spline_Sans_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: SITE.title,
-  description: SITE.description,
-};
+const { title, description } = getDictionary("en").meta.home;
+
+export const metadata: Metadata = { title, description };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { PHOTO_LIBRARY } from "@/lib/content";
 import { GALLERY_TAG } from "@/lib/gallery";
@@ -31,7 +31,8 @@ const PHOTO_SRC = new Set(PHOTO_BY_SRC.keys());
 
 /** The home page reads the gallery through a cache tagged with this name: expire it, so it shows the change at once. */
 function galleryChanged() {
-  updateTag(GALLERY_TAG);
+  // `expire: 0`: the cached gallery is dropped now, not served stale while it refreshes.
+  revalidateTag(GALLERY_TAG, { expire: 0 });
   revalidatePath("/admin", "layout");
 }
 

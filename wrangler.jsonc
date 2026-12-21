@@ -1,0 +1,68 @@
+{
+	// Cloudflare Workers config for the site, built with OpenNext (`npm run deploy`).
+	// See https://opennext.js.org/cloudflare and https://developers.cloudflare.com/workers/wrangler/configuration/
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": ".open-next/worker.js",
+	"name": "taherromdhan",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+	// The built site's static files (/_next/static, /public).
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+
+	// The Worker calls itself to refresh cached pages (the service name must match "name").
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "taherromdhan"
+		}
+	],
+
+	// Cache for the pages and the gallery/collaborations data (OpenNext's incremental cache). It is in KV for now; R2 is the better
+	// home for it once R2 is enabled on the account (change open-next.config.ts too: see https://opennext.js.org/cloudflare/caching).
+	"kv_namespaces": [
+		{
+			"binding": "NEXT_INC_CACHE_KV",
+			"id": "e4171f75a36942cc987c2c6dbbafca00"
+		}
+	],
+
+	// Which cache tags the studio has expired ("gallery", "collaborations"), so the public pages show a change at once.
+	// The table is created by `opennextjs-cloudflare deploy`.
+	"d1_databases": [
+		{
+			"binding": "NEXT_TAG_CACHE_D1",
+			"database_name": "taherromdhan-tag-cache",
+			"database_id": "a7f380d3-b3ca-477c-8d42-98c0fcee7f50"
+		}
+	],
+
+	// Queue for refreshing cached pages in the background.
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "NEXT_CACHE_DO_QUEUE",
+				"class_name": "DOQueueHandler"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["DOQueueHandler"]
+		}
+	],
+
+	// next/image (resizing and format conversion).
+	"images": {
+		"binding": "IMAGES"
+	},
+
+	// Never commit secrets here. Set them with `wrangler secret put` (see .env.example).
+	"observability": {
+		"enabled": true
+	}
+}

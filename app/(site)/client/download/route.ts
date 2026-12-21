@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { SITE } from "@/lib/content";
 import { getClientRecord } from "@/lib/store/clients";
 import { worksOfClient } from "@/lib/store/works";
-import { mediaPath } from "@/lib/uploads";
+import { HAS_DISK, mediaPath } from "@/lib/uploads";
 import { fileSafe, workMedia } from "@/lib/work-media";
 import { zipFits, zipLength, zipStream, type ZipEntry } from "@/lib/zip";
 
@@ -19,6 +19,7 @@ export async function GET(request: Request) {
   const session = await getSession();
   if (session?.role !== "client") return plain(401, "Please sign in again.");
   if (!(await getClientRecord(session.clientId))) return plain(401, "Please sign in again.");
+  if (!HAS_DISK) return plain(501, "Downloads are not available on this server yet: it has no disk the photographs are kept on.");
 
   const category = new URL(request.url).searchParams.get("category");
   // The same photographs, in the same order, as the client's photos page: the newest session first.

@@ -4,10 +4,12 @@ import { Suspense } from "react";
 import Bokeh, { type Light } from "@/components/Bokeh";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "@/components/FlowLines";
 import Header from "@/components/Header";
+import { I18nProvider } from "@/components/I18nProvider";
 import LoginForm from "@/components/LoginForm";
 import styles from "@/components/Login.module.css";
 import { getSession } from "@/lib/auth";
 import { SITE } from "@/lib/content";
+import { getDictionary } from "@/lib/i18n";
 import { DEMO_CLIENTS } from "@/lib/seed";
 
 export const metadata: Metadata = {
@@ -45,7 +47,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       {/* No client-area button here: this is the client area. */}
-      <Header cta={{ label: "Back to site", href: "/" }} account={null} />
+      <I18nProvider locale="en" dictionary={getDictionary("en")}>
+        <Header cta={{ label: "Back to site", href: "/" }} account={null} />
+      </I18nProvider>
       <main className={styles.page}>
         {/* The stage: two slow lights, line art and bokeh behind the card. All decorative. */}
         <span className={`${styles.glow} ${styles.glowA}`} aria-hidden="true" />

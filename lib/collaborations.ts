@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
+import { unstable_cache } from "next/cache";
 import type { Collaboration } from "./content";
 import type { StoredCollaboration } from "./dashboard";
 import { listCollabCategories, listCollaborations } from "./store/site";
@@ -18,20 +18,17 @@ export function withNumbers(list: StoredCollaboration[]): Collaboration[] {
 }
 
 /** The categories for the public page's filters, in order. Cached and tagged like the collaborations. */
-export async function getCollabCategories(): Promise<string[]> {
-  "use cache";
-  cacheTag(COLLABORATIONS_TAG);
-  cacheLife("max");
-  return listCollabCategories();
-}
+export const getCollabCategories: () => Promise<string[]> = unstable_cache(async () => listCollabCategories(), ["collab-categories"], {
+  tags: [COLLABORATIONS_TAG],
+});
 
 /**
  * Every collaboration, in order, for the public pages. Cached (so those pages stay static and
- * instant) and tagged, so the studio's changes expire it.
+ * instant) and tagged, so the studio's changes expire it. (`unstable_cache`, not `"use cache"`: the site
+ * runs on Cloudflare Workers through OpenNext, which does not support Cache Components yet.)
  */
-export async function getCollaborations(): Promise<Collaboration[]> {
-  "use cache";
-  cacheTag(COLLABORATIONS_TAG);
-  cacheLife("max");
-  return withNumbers((await listCollaborations()).collaborations);
-}
+export const getCollaborations: () => Promise<Collaboration[]> = unstable_cache(
+  async () => withNumbers((await listCollaborations()).collaborations),
+  ["collaborations"],
+  { tags: [COLLABORATIONS_TAG] },
+);

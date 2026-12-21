@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { signOutAction } from "@/app/login/actions";
+import { signOutAction } from "@/app/(site)/login/actions";
 import { SITE } from "@/lib/content";
 import DashNav, { type NavItem } from "./DashNav";
 import styles from "./DashShell.module.css";

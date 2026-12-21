@@ -129,7 +129,7 @@
 .close {
   position: absolute;
   top: 20px;
-  right: 20px;
+  inset-inline-end: 20px;
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -162,7 +162,7 @@
 }
 
 .title {
-  padding-right: 56px;
+  padding-inline-end: 56px;
   font-family: var(--font-display), sans-serif;
   font-weight: 700;
   font-size: 34px;
@@ -286,6 +286,33 @@
     opacity: 0;
     transform: translateX(-28px);
   }
+}
+
+/* Right to left, the next step comes in from the left (and a step reached by Back from the right). */
+@keyframes pane-in-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes pane-in-back-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+html[dir="rtl"] .pane {
+  animation-name: pane-in-rtl;
+}
+
+html[dir="rtl"] .pane[data-direction="-1"] {
+  animation-name: pane-in-back-rtl;
+}
+
+html[dir="rtl"] .pane[data-initial] {
+  animation: none;
 }
 
 /* ---- Step 1: calendar + times ---- */
@@ -480,7 +507,7 @@
 }
 
 .pickedLength {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 3px 12px;
   border-radius: 9999px;
   background: var(--sand);
@@ -764,7 +791,7 @@
   gap: 12px;
   width: 100%;
   margin: 0;
-  text-align: left;
+  text-align: start;
 }
 
 .receipt > div {
@@ -853,7 +880,7 @@
 }
 
 .footEnd {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* In the poses step the note (how many are chosen, or what went wrong) sits between the buttons. */
@@ -950,7 +977,7 @@
 
   .close {
     top: 14px;
-    right: 14px;
+    inset-inline-end: 14px;
   }
 
   .head {
@@ -1019,7 +1046,7 @@
   .foot[data-step="3"] .footMiddle {
     order: -1;
     flex: 1 0 100%;
-    text-align: left;
+    text-align: start;
   }
 
   .footNote {

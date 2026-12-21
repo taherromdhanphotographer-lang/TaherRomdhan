@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { MAX_BOOKING_DAYS, formatShortDates, parseISO, rangeDays } from "@/lib/availability";
 import { requireAdmin } from "@/lib/auth";
 import { COLLABORATIONS_TAG } from "@/lib/collaborations";
@@ -207,7 +207,8 @@ const slugify = (value: string) =>
 
 /** The public pages read the list through a cache tagged with this name: expire it, so they show the change at once. */
 function collaborationsChanged() {
-  updateTag(COLLABORATIONS_TAG);
+  // `expire: 0`: the cached list is dropped now, not served stale while it refreshes.
+  revalidateTag(COLLABORATIONS_TAG, { expire: 0 });
   refresh();
 }
 

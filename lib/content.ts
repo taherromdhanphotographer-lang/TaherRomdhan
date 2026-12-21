@@ -1,5 +1,10 @@
 /**
- * All copy and image slots for the site live here.
+ * The site's photographs, its sample content and its contact details live here.
+ *
+ * The words of the interface (headings, buttons, labels) do not: the home page and the collaborations page are
+ * available in English and in Tunisian Arabic, and their copy is in lib/i18n (en.ts and ar.ts). What stays here is
+ * what the studio replaces with its own: the testimonials (with their Arabic beside them), the first gallery
+ * projects and the first collaborations.
  *
  * The Figma template ships without photographs, so image slots render as the empty panels
  * shown in the design until they get a `src`. Put files in /public and set
@@ -74,12 +79,10 @@ const PHOTOGRAPHER: Required<PhotoSlot> = {
   alt: "Portrait of the photographer in a black t-shirt, standing in front of a gold-framed red arch",
 };
 
+/** The studio's name, for the dashboards and the sign-in page (English only). The public pages take theirs, and their title and description, from the dictionaries in lib/i18n. */
 export const SITE = {
   name: "Taher Romdhan",
   studio: "Taher Romdhan",
-  title: "Taher Romdhan — Editorial & Portrait Photographer",
-  description:
-    "Fine-art portraiture, architectural studies, and brand campaigns photographed on medium-format film and digital in Paris and worldwide.",
 };
 
 /**
@@ -93,34 +96,30 @@ export const CONTACT = {
   email: "hello@example.com",
 };
 
-/** Absolute paths (`/#about`, not `#about`), so the same links work from every page of the site. */
+/**
+ * The links of the navigation bar and of the foot of the page. Absolute paths (`/#about`, not `#about`), so the
+ * same links work from every page of the site. `key` is the link's name in the dictionaries (lib/i18n), which
+ * hold the words; in another language the path gets that language's prefix (see `localePath`).
+ */
 export const NAV_LINKS = [
-  { label: "About Me", href: "/#about" },
-  { label: "Gallery", href: "/#gallery" },
-  { label: "Collaborations", href: "/collaborations" },
-  { label: "Feedbacks", href: "/#feedbacks" },
-];
+  { key: "about", href: "/#about" },
+  { key: "gallery", href: "/#gallery" },
+  { key: "collaborations", href: "/collaborations" },
+  { key: "feedbacks", href: "/#feedbacks" },
+] as const;
 
 export const FOOTER_LINKS = [
-  { label: "About Me", href: "/#about" },
-  { label: "Gallery", href: "/#gallery" },
-  { label: "Collaborations", href: "/collaborations" },
-  { label: "Reservation", href: "/#reservation" },
-  { label: "Feedbacks", href: "/#feedbacks" },
-];
+  { key: "about", href: "/#about" },
+  { key: "gallery", href: "/#gallery" },
+  { key: "collaborations", href: "/collaborations" },
+  { key: "reservation", href: "/#reservation" },
+  { key: "feedbacks", href: "/#feedbacks" },
+] as const;
 
-/** The client area (the login page) is a button in the navbar, not a link. */
-export const CLIENT_AREA = { label: "Client area", href: "/login" };
+/** The client area (the login page) is a button in the navbar, not a link. It is in English only. */
+export const CLIENT_AREA_HREF = "/login";
 
 /* ------------------------------------------------------------------ Hero */
-
-/** The hero: the full name huge on a single line, the profession under it, then the social icons and the
- *  phone number (CONTACT.phone). */
-export const HERO = {
-  /** The name, first name and surname together on one line. */
-  name: "Taher Romdhan",
-  slogan: "Photographer",
-};
 
 export type SocialName = "instagram" | "facebook" | "youtube" | "x";
 
@@ -168,23 +167,15 @@ export const HERO_WALL: WallTile[][] = WALL_COLUMNS.map((column, c) =>
   })),
 );
 
-/** The band under the hero: the name, repeated in the four slots of the pill (shown in capitals). */
-export const TICKER_ITEMS = [SITE.name, SITE.name, SITE.name, SITE.name];
+/** How many times the name is repeated in the band under the hero (the four slots of the pill). */
+export const TICKER_REPEAT = 4;
 
 /* ----------------------------------------------------------------- About */
 
-/** The About section: the name (SITE.name) as the heading, one welcome sentence, and a single figure. */
+/** The About section's portrait. Its words (the sentence, the badges, the disciplines, the figure) are in lib/i18n. */
 export const ABOUT = {
-  /** Shown in the About section's 3D scene (see components/About.tsx). */
+  /** Shown in the About section's 3D scene (see components/About.tsx). Its description is `about.portraitAlt` in lib/i18n. */
   portrait: PHOTOGRAPHER,
-  /** The sentence under the name. */
-  description:
-    "Welcome to my world of photography, where every frame tells a story and every detail matters.",
-  /** Two floating badges on the portrait: where the photographer is based, and the light. */
-  badges: { place: "Tunisia", light: "Natural light" },
-  disciplines: ["Editorial Portraits", "Brand Campaigns", "Architecture & Interiors", "Weddings"],
-  /** The one figure, shown on a sand card under the disciplines. */
-  stat: { value: "5+", label: "Years of experience" },
 };
 
 /* --------------------------------------------------------------- Gallery */
@@ -232,12 +223,6 @@ export const GALLERY_ITEMS: GalleryItem[] = [
 
 /* ----------------------------------------------------------- Reservation */
 
-/** The reservation block: a slogan (one line per entry; the last line is animated) and a button. */
-export const RESERVATION = {
-  slogan: ["Your story,", "framed forever."],
-  cta: "Reserve your session",
-};
-
 export const SESSION_TYPES = [
   { value: "portrait", label: "Portrait Sitting" },
   { value: "editorial", label: "Editorial & Brand Campaign" },
@@ -248,61 +233,102 @@ export type SessionValue = (typeof SESSION_TYPES)[number]["value"];
 
 /* ------------------------------------------------------------- Feedbacks */
 
+/** One testimonial. `ar` is the same card in Tunisian Arabic: the quote and the role (names stay as they are). */
+export type Testimonial = {
+  quote: string;
+  name: string;
+  role: string;
+  ar?: { quote: string; role: string };
+};
+
 /**
  * Each testimonial is one card in the Feedbacks slider; add as many as you like. Quotes have no
- * quotation marks of their own: the card draws a decorative one.
+ * quotation marks of their own: the card draws a decorative one. The Arabic page shows `ar` (and
+ * falls back to the English text for a card that has none).
  *
  * PLACEHOLDERS: every name, role and quote below is sample text so the slider can be seen with a full
  * set of cards. Replace them with real client feedback (and real names) before the site goes live.
  */
-export const TESTIMONIALS = [
+export const TESTIMONIALS: Testimonial[] = [
   {
     quote:
       "Taher has an extraordinary eye for quiet natural light. Our autumn campaign felt effortless on set, and every frame carried genuine warmth.",
     name: "Claire Beaumont",
     role: "Creative Lead, Avenor",
+    ar: {
+      quote: "طاهر عندو عين استثنائية للضوء الطبيعي الهادي. حملة الخريف متاعنا مشات بسلاسة في البلاتو، وكل صورة فيها دفا حقيقي.",
+      role: "مسؤولة الإبداع، Avenor",
+    },
   },
   {
     quote:
       "I was nervous about being photographed all day. Taher kept everything so relaxed that the pictures feel like memories, not poses.",
     name: "Ines Ben Salah",
     role: "Bride, Hammamet",
+    ar: {
+      quote: "كنت متوترة باش نتصوّر النهار الكل. طاهر خلّى كل شيء مريح لدرجة إنّو الصور تحسّها ذكريات، موش وضعيات.",
+      role: "عروسة، الحمامات",
+    },
   },
   {
     quote:
       "He photographed our limestone pavilion across two days of shifting sun. The architectural restraint and tonal depth exceeded every expectation.",
     name: "Julian Vance",
     role: "Partner, Stonehaven",
+    ar: {
+      quote: "صوّر الجناح متاعنا من الحجر الجيري على مدى نهارين والشمس تتبدّل. بساطة التصميم وعمق الألوان فاتو كل توقّعاتنا.",
+      role: "شريك، Stonehaven",
+    },
   },
   {
     quote:
       "He found the quiet moments between the big ones: my mother's hands, my father's laugh. Those are the pictures we framed first.",
     name: "Karim & Salma Trabelsi",
     role: "Wedding clients",
+    ar: {
+      quote: "لقى اللحظات الهادية بين اللحظات الكبار: إيدين ماما، وضحكة بابا. هاذم الصور اللي حطّيناهم في الإطار قبل الكل.",
+      role: "حرفاء العرس",
+    },
   },
   {
     quote:
       "Calm direction from start to finish. I rarely feel comfortable in front of a lens, yet the medium-format portraits became my favorite work.",
     name: "Maxime Perrolle",
     role: "Industrial Designer",
+    ar: {
+      quote: "توجيه هادي من الأول للآخر. نادرا ما نرتاح قدّام الكاميرا، ومع هذا بورتريهات الميديوم فورمات ولاو أحسن صور عندي.",
+      role: "مصمّم صناعي",
+    },
   },
   {
     quote:
       "Precise, patient and wonderfully easy to work with. The editorial series arrived early, and the whole team loved its tone.",
     name: "Élodie Marchand",
     role: "Art Director, Maison Lune",
+    ar: {
+      quote: "دقيق، صبور وساهل برشا في الخدمة معاه. السلسلة وصلت بكري، والفريق الكل عجبو الطابع متاعها.",
+      role: "مديرة فنية، Maison Lune",
+    },
   },
   {
     quote:
       "Taher understands scale and shadow. Our interiors look lived in without losing a single line of the original design.",
     name: "Thomas Rey",
     role: "Architect, Atelier Rey",
+    ar: {
+      quote: "طاهر يفهم في المقاييس والظل. الديكورات متاعنا تبان عايشة من غير ما تضيع حتى خط من التصميم الأصلي.",
+      role: "مهندس معماري، Atelier Rey",
+    },
   },
   {
     quote:
       "Every frame felt considered. We booked a second session before the first gallery had even been delivered.",
     name: "Amel Jaziri",
     role: "Creative Director",
+    ar: {
+      quote: "كل صورة تحسّها مدروسة. حجزنا جلسة ثانية قبل ما توصلنا حتى المعرض الأول.",
+      role: "مديرة إبداعية",
+    },
   },
 ];
 
@@ -506,18 +532,6 @@ export const COLLABORATIONS: Collaboration[] = [
     7, 3, 2,
   ),
 ].map((entry, index) => ({ ...entry, number: String(index + 1).padStart(2, "0") }));
-
-/** The collaborations page: hero copy, the process, and the request form's options. */
-export const COLLAB_PAGE = {
-  /** Shown huge, one word per line: the first in capitals, the second in italic. */
-  title: ["Made", "together."],
-  /** Two short sentences: who I work with, then what to do next. */
-  lead: "I make work with brands, designers, venues and artists. Have a project in mind? Let\u2019s talk.",
-};
-
-/** The band under the collaborations hero: one word, repeated (shown in capitals). There are enough of
- *  them that one copy is wider than the band on any screen, so the loop never shows a gap. */
-export const COLLAB_MARQUEE = Array.from({ length: 12 }, () => "Collab");
 
 export const COLLAB_TYPES = [
   { value: "campaign", label: "Brand campaign" },

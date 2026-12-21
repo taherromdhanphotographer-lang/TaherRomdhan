@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
-import { SITE, type Collaboration } from "@/lib/content";
+import type { Collaboration } from "@/lib/content";
+import { fill } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import Photo from "./Photo";
 import styles from "./CollabDialog.module.css";
 
@@ -40,6 +42,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * the Esc key and the inert page behind it, exactly like the gallery's project dialog.
  */
 export default function CollabDialog({ collab, onClose, onCollaborate }: CollabDialogProps) {
+  const { dir, t } = useI18n();
+  const text = t.collab.dialog;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<number | null>(null);
   // Keep showing the last collaboration while the dialog fades out, and start each opening on the first image.
@@ -111,12 +115,13 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
       {shown && (
         <div className={styles.frame}>
           {/* First in the DOM so it is the first thing keyboard focus lands on. */}
-          <button type="button" className={styles.close} aria-label="Close collaboration" onClick={onClose}>
+          <button type="button" className={styles.close} aria-label={text.close} onClick={onClose}>
             <Icon path="M6 6l12 12M18 6 6 18" />
           </button>
 
           <div className={styles.stage}>
-            <div className={styles.slides} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            {/* The photographs slide left and right (arrow keys, swipes) in every language, so the slides are laid out left to right. */}
+            <div className={styles.slides} dir="ltr" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {shown.images.map((image, index) => (
                 <div
                   key={image.src}
@@ -160,7 +165,7 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                   <button
                     type="button"
                     className={`${styles.nav} ${styles.prev}`}
-                    aria-label="Previous photograph"
+                    aria-label={text.previous}
                     onClick={() => go(-1)}
                   >
                     <Icon path="M19 12H5m6-6-6 6 6 6" />
@@ -168,7 +173,7 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                   <button
                     type="button"
                     className={`${styles.nav} ${styles.next}`}
-                    aria-label="Next photograph"
+                    aria-label={text.next}
                     onClick={() => go(1)}
                   >
                     <Icon path="M5 12h14m-6-6 6 6-6 6" />
@@ -177,7 +182,7 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
               )}
 
               <p className={`mono ${styles.counter}`} data-film={showingFilm ? "" : undefined} aria-live="polite">
-                <span className="sr-only">{showingFilm ? "Film " : "Photograph "}</span>
+                <span className="sr-only">{showingFilm ? text.film : text.photograph}</span>
                 {pad(active + 1)} / {pad(count)}
               </p>
             </div>
@@ -187,12 +192,12 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
             {/* Just what a visitor needs: who made it together, when, and a line about it. */}
             <div className={styles.scroll}>
               <h2 id="collab-title" className={styles.names}>
-                <span className={styles.name}>{SITE.name}</span>
+                <span className={styles.name}>{t.brand.name}</span>
                 <span className={styles.name}>
                   <span className={styles.times} aria-hidden="true">
                     ×
                   </span>
-                  <span className="sr-only">with</span> {shown.partner}
+                  <span className="sr-only">{text.with}</span> {shown.partner}
                 </span>
               </h2>
 
@@ -212,7 +217,7 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                       type="button"
                       className={styles.thumb}
                       data-active={index === active ? "" : undefined}
-                      aria-label={`Show photograph ${index + 1} of ${count}`}
+                      aria-label={fill(text.showPhoto, { i: index + 1, n: count })}
                       aria-current={index === active ? "true" : undefined}
                       onClick={() => setActive(index)}
                     >
@@ -228,7 +233,7 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
                         type="button"
                         className={`${styles.thumb} ${styles.filmThumb}`}
                         data-active={slide === active ? "" : undefined}
-                        aria-label={`Show film ${index + 1} of ${films.length}`}
+                        aria-label={fill(text.showFilm, { i: index + 1, n: films.length })}
                         aria-current={slide === active ? "true" : undefined}
                         onClick={() => setActive(slide)}
                       >
@@ -248,10 +253,10 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
             )}
 
             <div className={styles.foot}>
-              <p className={styles.footText}>Have something like this in mind?</p>
+              <p className={styles.footText}>{text.prompt}</p>
               <button type="button" className={styles.cta} onClick={() => onCollaborate(shown)}>
-                Collaborate with me
-                <Icon path="M5 12h14m-6-6 6 6-6 6" />
+                {text.cta}
+                <Icon path={dir === "rtl" ? "M19 12H5m6-6-6 6 6 6" : "M5 12h14m-6-6 6 6-6 6"} />
               </button>
             </div>
           </div>

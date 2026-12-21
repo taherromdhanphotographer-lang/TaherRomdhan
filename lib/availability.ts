@@ -19,6 +19,8 @@
  * accepts a request.
  */
 
+import { INTL_LOCALE, type Locale } from "./i18n/config";
+
 /** How many confirmed reservations one day can take. A day that has this many is full. */
 export const DAY_CAPACITY = 2;
 /** The most days one reservation can ask for. */
@@ -109,6 +111,23 @@ const monthName = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numer
 export const formatLongDate = (iso: string) => longDate.format(new Date(toUTC(iso)));
 /** "Sat 12 Dec" */
 export const formatShortDate = (iso: string) => shortDate.format(new Date(toUTC(iso)));
+
+/**
+ * The same three formats in another language of the site (the public pages): Arabic gives
+ * "السبت، 12 ديسمبر 2026" and the Tunisian month names ("جانفي", "فيفري", "أوت"…). The English functions
+ * above stay as they are, because the dashboards pass them around as plain callbacks (`.map(formatShortDate)`).
+ */
+export function dateFormats(locale: Locale) {
+  const tag = INTL_LOCALE[locale];
+  const long = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const short = new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const month = new Intl.DateTimeFormat(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+  return {
+    long: (iso: string) => long.format(new Date(toUTC(iso))),
+    short: (iso: string) => short.format(new Date(toUTC(iso))),
+    month: (iso: string) => month.format(new Date(toUTC(iso.length === 7 ? `${iso}-01` : iso))),
+  };
+}
 /** "Sat 12 Dec · Sun 13 Dec" */
 export const formatShortDates = (list: readonly string[]) => list.map(formatShortDate).join(" · ");
 /** "December 2026" (from a "YYYY-MM" or a full ISO date) */
@@ -199,12 +218,19 @@ export function rangeDays({ from, to }: DayRange): string[] {
   return days;
 }
 
-/** "Sat 12 Dec", or "Sat 12 Dec – Mon 14 Dec · 3 days" when the days are in a row, or each day when they are not. */
-export function describeDays(days: readonly string[], format: (iso: string) => string = formatShortDate): string {
+/**
+ * "Sat 12 Dec", or "Sat 12 Dec – Mon 14 Dec · 3 days" when the days are in a row, or each day when they are not.
+ * `countLabel` words the number of days ("3 days"); the public pages give it in their own language.
+ */
+export function describeDays(
+  days: readonly string[],
+  format: (iso: string) => string = formatShortDate,
+  countLabel: (count: number) => string = (count) => `${count} days`,
+): string {
   if (days.length === 0) return "";
   if (days.length === 1) return format(days[0]);
   const inARow = days.every((day, index) => index === 0 || addDays(days[index - 1], 1) === day);
-  return inARow ? `${format(days[0])} – ${format(days[days.length - 1])} · ${days.length} days` : days.map(format).join(" · ");
+  return inARow ? `${format(days[0])} – ${format(days[days.length - 1])} · ${countLabel(days.length)}` : days.map((day) => format(day)).join(" · ");
 }
 
 /**
@@ -215,8 +241,17 @@ export function describeDays(days: readonly string[], format: (iso: string) => s
  */
 export type Picked = { range: DayRange | null; picking: boolean };
 
+/** Why a click on the calendar was refused. The caller words it (in the visitor's language). */
+export type PickProblem =
+  /** The day that was clicked cannot be booked. */
+  | { kind: "day"; day: string; status: "full" | "closed" | "unavailable" }
+  /** The interval would be longer than `MAX_BOOKING_DAYS`; `lastDay` is the latest last day that fits. */
+  | { kind: "tooLong"; max: number; lastDay: string }
+  /** A day inside the interval cannot be booked, so the interval cannot run through it. */
+  | { kind: "blocked"; day: string; status: "full" | "closed" | "unavailable" };
+
 /** `problem` is set, and the picked days left as they were, when the click cannot be taken. */
-export type PickResult = Picked & { problem?: string };
+export type PickResult = Picked & { problem?: PickProblem };
 
 /**
  * The click on a day, as a step of the picking above. An interval has to be free all the way: a
@@ -226,12 +261,12 @@ export type PickResult = Picked & { problem?: string };
  */
 export function pickDay(state: Picked, iso: string, today: string, booked: Readonly<Record<string, number>>): PickResult {
   const status = (day: string) => getDayStatus(day, today, booked[day] ?? 0);
-  const why = (day: string) => {
+  const refusal = (day: string): "full" | "closed" | "unavailable" => {
     const kind = status(day);
-    return `${formatShortDate(day)} is ${kind === "full" ? "fully booked" : kind === "closed" ? "closed" : "not available"}`;
+    return kind === "full" || kind === "closed" ? kind : "unavailable";
   };
 
-  if (status(iso) !== "open") return { ...state, problem: `${why(iso)}.` };
+  if (status(iso) !== "open") return { ...state, problem: { kind: "day", day: iso, status: refusal(iso) } };
 
   const { range, picking } = state;
   if (!picking || !range) return { range: { from: iso, to: iso }, picking: true };
@@ -241,12 +276,9 @@ export function pickDay(state: Picked, iso: string, today: string, booked: Reado
 
   const days = rangeDays({ from: range.from, to: iso });
   if (days.length > MAX_BOOKING_DAYS) {
-    const last = formatShortDate(addDays(range.from, MAX_BOOKING_DAYS - 1));
-    return { ...state, problem: `An interval can be up to ${MAX_BOOKING_DAYS} days. Pick a last day on or before ${last}.` };
+    return { ...state, problem: { kind: "tooLong", max: MAX_BOOKING_DAYS, lastDay: addDays(range.from, MAX_BOOKING_DAYS - 1) } };
   }
   const blocked = days.find((day) => status(day) !== "open");
-  if (blocked) {
-    return { ...state, problem: `${why(blocked)}, so your interval cannot run through it. Pick a last day before it, or start over.` };
-  }
+  if (blocked) return { ...state, problem: { kind: "blocked", day: blocked, status: refusal(blocked) } };
   return { range: { from: range.from, to: iso }, picking: false };
 }

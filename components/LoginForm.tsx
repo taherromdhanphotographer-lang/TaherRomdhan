@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { signInAction, type LoginState } from "@/app/login/actions";
+import { signInAction, type LoginState } from "@/app/(site)/login/actions";
 import styles from "./Login.module.css";
 
 type Role = LoginState["role"];

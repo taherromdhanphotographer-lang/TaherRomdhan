@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { RESERVATION } from "@/lib/content";
 import BookingDialog, { BOOKING_DIALOG_ID } from "./BookingDialog";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
+import { useI18n } from "./I18nProvider";
 import styles from "./Reservation.module.css";
 
 /** Flowing lines drifting behind the slogan (see FlowLines): quiet sand and cream on the dark card.
@@ -93,11 +93,12 @@ const lightStyle = (light: (typeof BOKEH)[number]) =>
   }) as CSSProperties;
 
 export default function Reservation() {
+  const { dir, t } = useI18n();
   const [open, setOpen] = useState(false);
   // Counts openings, so every opening starts the booking over from the first step.
   const [session, setSession] = useState(0);
 
-  const lines = RESERVATION.slogan;
+  const lines = t.reservation.slogan;
 
   return (
     <section id="reservation" className={styles.section}>
@@ -142,7 +143,7 @@ export default function Reservation() {
               setOpen(true);
             }}
           >
-            <span className={styles.ctaLabel}>{RESERVATION.cta}</span>
+            <span className={styles.ctaLabel}>{t.reservation.cta}</span>
             <span className={styles.ctaIcon} aria-hidden="true">
               <svg
                 width="18"
@@ -154,7 +155,8 @@ export default function Reservation() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M5 12h14m-6-6 6 6-6 6" />
+                {/* The arrow points on: to the right in English, to the left when the page reads right to left. */}
+                <path d={dir === "rtl" ? "M19 12H5m6-6-6 6 6 6" : "M5 12h14m-6-6 6 6-6 6"} />
               </svg>
             </span>
           </button>

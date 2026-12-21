@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useI18n } from "./I18nProvider";
 import styles from "./About.module.css";
 
 /** How long the "Captured" label stays up after a shot, in ms. */
@@ -18,6 +19,7 @@ const LABEL_MS = 1800;
  * About.tsx (a server component) passes in.
  */
 export default function PortraitStage({ children, lens }: { children: ReactNode; lens: ReactNode }) {
+  const { t } = useI18n();
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const timer = useRef(0);
@@ -73,14 +75,14 @@ export default function PortraitStage({ children, lens }: { children: ReactNode;
         </span>
 
         <div className={styles.lens}>
-          <button type="button" className={styles.lensButton} onClick={shoot} aria-label="Take a shot of the portrait">
+          <button type="button" className={styles.lensButton} onClick={shoot} aria-label={t.about.lensLabel}>
             {lens}
           </button>
           <span className={`mono keep-case ${styles.lensTip}`} data-on={captured ? "" : undefined} aria-hidden="true">
-            {captured ? "Captured ✓" : "Take a shot"}
+            {captured ? t.about.lensCaptured : t.about.lensTip}
           </span>
           <span className="sr-only" role="status">
-            {captured ? "Photo captured" : ""}
+            {captured ? t.about.lensStatus : ""}
           </span>
         </div>
       </div>

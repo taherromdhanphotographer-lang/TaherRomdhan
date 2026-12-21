@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CLIENT_AREA, NAV_LINKS, SITE } from "@/lib/content";
+import { CLIENT_AREA_HREF, NAV_LINKS } from "@/lib/content";
+import { localePath } from "@/lib/i18n/config";
+import { fill } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import styles from "./Header.module.css";
 
 type HeaderProps = {
   /** The link to highlight, one of the hrefs in NAV_LINKS (the home page highlights "/#gallery"). */
   current?: string;
-  /** The sand button on the far right. */
+  /** The sand button on the far right (the reservation by default). Its href is used as given. */
   cta?: { label: string; href: string };
   /** The outlined button beside it (the client area by default); null leaves it out. */
   account?: { label: string; href: string } | null;
+  /** The same page in the other language: the language switch links to it. Without it, there is no switch. */
+  switchHref?: string;
   /** Hold the bar at the top of the screen for the whole page (the home page does); otherwise it scrolls away. */
   sticky?: boolean;
 };
-
-const DEFAULT_CTA = { label: "Reservation", href: "/#reservation" };
 
 /** A small head and shoulders, drawn in the button's own colour. */
 function UserIcon() {
@@ -28,11 +31,21 @@ function UserIcon() {
   );
 }
 
-/** A small arrow pointing up and to the right, drawn in the button's own colour. */
-function ArrowUpRight() {
+/** A small globe, drawn in the button's own colour, for the language switch. */
+function GlobeIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z" />
+    </svg>
+  );
+}
+
+/** A small arrow pointing up and to the right (up and to the left when the page reads right to left), drawn in the button's own colour. */
+function ArrowUpRight({ rtl }: { rtl: boolean }) {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M7 17 17 7M8 7h9v9" />
+      <path d={rtl ? "M17 17 7 7M16 7H7v9" : "M7 17 17 7M8 7h9v9"} />
     </svg>
   );
 }
@@ -43,7 +56,12 @@ function ArrowUpRight() {
  * buttons on the right: the client area (outlined) and the main sand one. It scrolls away with the page, unless `sticky` is set: then it stays at
  * the top of the screen however far the page is scrolled.
  */
-export default function Header({ current, cta = DEFAULT_CTA, account = CLIENT_AREA, sticky = false }: HeaderProps) {
+export default function Header({ current, cta, account, switchHref, sticky = false }: HeaderProps) {
+  const { locale, dir, t } = useI18n();
+  const rtl = dir === "rtl";
+  const mainCta = cta ?? { label: t.nav.reservation, href: localePath(locale, "/#reservation") };
+  // `undefined` is the client area; null leaves the button out.
+  const clientArea = account === undefined ? { label: t.nav.clientArea, href: CLIENT_AREA_HREF } : account;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -71,46 +89,59 @@ export default function Header({ current, cta = DEFAULT_CTA, account = CLIENT_AR
       data-open={open ? "" : undefined}
     >
       <div className={`container ${styles.bar}`}>
-        <Link href="/" className={styles.brand} onClick={close} aria-label={`${SITE.name}, home`}>
+        <Link href={localePath(locale, "/")} className={styles.brand} onClick={close} aria-label={fill(t.nav.homeLabel, { name: t.brand.name })}>
           <span className={styles.dot} aria-hidden="true" />
-          {SITE.name}
+          {t.brand.name}
         </Link>
 
-        <nav id="site-menu" className={styles.nav} aria-label="Main">
+        <nav id="site-menu" className={styles.nav} aria-label={t.nav.mainLabel}>
           <ul className={styles.links}>
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className={styles.link} aria-current={current === link.href ? "page" : undefined} onClick={close}>
-                  {link.label}
+                <Link href={localePath(locale, link.href)} className={styles.link} aria-current={current === link.href ? "page" : undefined} onClick={close}>
+                  {t.nav[link.key]}
                 </Link>
               </li>
             ))}
           </ul>
           {/* The buttons again, for the folded menu (the bar's own are hidden there). */}
           <div className={`${styles.actions} ${styles.actionsInMenu}`}>
-            {account && (
-              <Link href={account.href} className={`mono keep-case ${styles.cta} ${styles.account}`} onClick={close}>
+            {switchHref && (
+              <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+                <GlobeIcon />
+                {t.nav.switchLabel}
+              </a>
+            )}
+            {clientArea && (
+              <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`} onClick={close}>
                 <UserIcon />
-                {account.label}
+                {clientArea.label}
               </Link>
             )}
-            <Link href={cta.href} className={`mono keep-case ${styles.cta}`} onClick={close}>
-              {cta.label}
-              <ArrowUpRight />
+            <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`} onClick={close}>
+              {mainCta.label}
+              <ArrowUpRight rtl={rtl} />
             </Link>
           </div>
         </nav>
 
         <div className={`${styles.actions} ${styles.actionsInBar}`}>
-          {account && (
-            <Link href={account.href} className={`mono keep-case ${styles.cta} ${styles.account}`}>
+          {/* A plain link, not <Link>: the other language is another root layout, so the page reloads anyway. */}
+          {switchHref && (
+            <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+              <GlobeIcon />
+              {t.nav.switchLabel}
+            </a>
+          )}
+          {clientArea && (
+            <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`}>
               <UserIcon />
-              {account.label}
+              {clientArea.label}
             </Link>
           )}
-          <Link href={cta.href} className={`mono keep-case ${styles.cta}`}>
-            {cta.label}
-            <ArrowUpRight />
+          <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`}>
+            {mainCta.label}
+            <ArrowUpRight rtl={rtl} />
           </Link>
         </div>
 
@@ -121,7 +152,7 @@ export default function Header({ current, cta = DEFAULT_CTA, account = CLIENT_AR
           aria-controls="site-menu"
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+          <span className="sr-only">{open ? t.nav.closeMenu : t.nav.openMenu}</span>
           <span className={styles.toggleBars} aria-hidden="true" />
         </button>
       </div>

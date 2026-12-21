@@ -1,4 +1,6 @@
-import { ABOUT, SITE } from "@/lib/content";
+import { ABOUT } from "@/lib/content";
+import type { Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
 import Photo from "./Photo";
 import PortraitStage from "./PortraitStage";
@@ -50,15 +52,17 @@ function Lens({ className }: { className?: string }) {
   );
 }
 
-export default function About() {
+export default function About({ locale }: { locale: Locale }) {
+  const t = getDictionary(locale);
+  const about = t.about;
   return (
     <section id="about" className={styles.section}>
       <FlowLines lines={LINES} className={styles.lines} />
 
       <div className={`container ${styles.grid}`}>
         <div className={styles.heading}>
-          <p className="mono eyebrow kicker">ABOUT THE PHOTOGRAPHER</p>
-          <h2 className={styles.title}>{SITE.name}</h2>
+          <p className="mono eyebrow kicker">{about.eyebrow}</p>
+          <h2 className={styles.title}>{t.brand.name}</h2>
         </div>
 
         <div className={styles.portrait}>
@@ -73,7 +77,7 @@ export default function About() {
               <div className={styles.shot}>
                 <Photo
                   src={ABOUT.portrait.src}
-                  alt={ABOUT.portrait.alt}
+                  alt={about.portraitAlt}
                   sizes="(max-width: 900px) 70vw, 400px"
                   priority
                 />
@@ -83,17 +87,17 @@ export default function About() {
 
             <span className={`mono keep-case ${styles.chip} ${styles.chipPlace}`}>
               <PinIcon className={styles.chipPin} />
-              {ABOUT.badges.place}
+              {about.place}
             </span>
-            <span className={`mono keep-case ${styles.chip} ${styles.chipLight}`}>{ABOUT.badges.light}</span>
+            <span className={`mono keep-case ${styles.chip} ${styles.chipLight}`}>{about.light}</span>
           </PortraitStage>
         </div>
 
         <div className={styles.details}>
-          <p className={styles.body}>{ABOUT.description}</p>
+          <p className={styles.body}>{about.description}</p>
 
-          <ul className={styles.disciplines} aria-label="Disciplines">
-            {ABOUT.disciplines.map((item) => (
+          <ul className={styles.disciplines} aria-label={about.disciplinesLabel}>
+            {about.disciplines.map((item) => (
               <li key={item} className="mono keep-case">
                 {item}
               </li>
@@ -102,8 +106,9 @@ export default function About() {
 
           {/* The one figure, on a sand card. Term (label) first for screen readers; shown value first. */}
           <dl className={styles.metric}>
-            <dt className="mono">{ABOUT.stat.label}</dt>
-            <dd>{ABOUT.stat.value}</dd>
+            <dt className="mono">{about.statLabel}</dt>
+            {/* "5+" is read left to right in every language: in a right-to-left line the plus would jump in front of the digit. */}
+            <dd dir="ltr">{about.statValue}</dd>
           </dl>
         </div>
       </div>

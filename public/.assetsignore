@@ -1,0 +1,2 @@
+# Test recordings (300 MB, over the 25 MiB a static file may have on Workers). They are only for trying the dashboard locally.
+videos/Screen Recordings/

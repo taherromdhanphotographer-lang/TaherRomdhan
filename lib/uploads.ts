@@ -14,9 +14,14 @@ import { MAX_BYTES, UPLOAD_TYPES as TYPES, formatBytes, type UploadScope } from 
  * how big it is, whether it finished) and its bytes are kept in the `uploads` folder under `.data`, served from `/media/<file>`
  * (app/media/[file]/route.ts). Each has a random name, so the address cannot be guessed and one upload can never replace another.
  *
- * THE FOLDER IS FOR DEVELOPMENT. Serverless hosting (Vercel) has no disk that persists: there the bytes go to Cloudflare R2 instead,
- * and only this file and lib/store/files.ts change (the addresses the pages use are made in the latter).
+ * THE FOLDER IS FOR DEVELOPMENT. Serverless hosting (Cloudflare Workers, Vercel) has no disk that persists: there the bytes go to
+ * Cloudflare R2 instead, and only this file and lib/store/files.ts change (the addresses the pages use are made in the latter).
+ * Until then a Worker refuses uploads (HAS_DISK below), rather than "saving" a file into a temporary disk that is gone a moment later.
  */
+
+/** False on Cloudflare Workers, which have no disk the files could be kept on. */
+export const HAS_DISK = !(typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers");
+export const NO_DISK_ERROR = "Uploads are not available on this server yet: it has no disk to keep the files on.";
 
 /** The folder with the files the studio uploaded. */
 export const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
@@ -50,6 +55,7 @@ export async function saveUpload(input: {
   length: number | null;
   scope: UploadScope;
 }): Promise<SaveResult> {
+  if (!HAS_DISK) return { ok: false, status: 501, error: NO_DISK_ERROR };
   const mime = input.type.split(";")[0].trim().toLowerCase();
   const type = TYPES[mime];
   if (!type) return { ok: false, status: 415, error: "That kind of file is not accepted. Use JPEG, PNG, WebP or AVIF photographs, and MP4, WebM or MOV films." };
@@ -142,6 +148,7 @@ export type PosterResult = { ok: true; poster: string } | { ok: false; error: st
  * something this small; the limit is enforced as it arrives. Refuses anything that is not a JPEG, and a film that does not exist.
  */
 export async function savePoster(input: { id: string; body: ReadableStream<Uint8Array> | null; type: string }): Promise<PosterResult> {
+  if (!HAS_DISK) return { ok: false, status: 501, error: NO_DISK_ERROR };
   const notJpeg = { ok: false as const, status: 415, error: "A cover must be a JPEG picture." };
   if (input.type.split(";")[0].trim().toLowerCase() !== "image/jpeg") return notJpeg;
   if (!input.body) return { ok: false, status: 400, error: "The cover is empty." };

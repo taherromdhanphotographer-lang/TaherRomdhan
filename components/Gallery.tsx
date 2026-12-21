@@ -13,6 +13,8 @@ import {
 } from "react";
 import type { GalleryItem } from "@/lib/content";
 import { ALL_TAB } from "@/lib/gallery-model";
+import { fill, plural } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import Photo from "./Photo";
 import ProjectDialog from "./ProjectDialog";
 import styles from "./Gallery.module.css";
@@ -69,6 +71,8 @@ type GalleryProps = {
 };
 
 export default function Gallery({ categories, items: everything }: GalleryProps) {
+  const { locale, dir, t } = useI18n();
+  const text = t.gallery;
   const [chosen, setChosen] = useState(ALL_TAB);
   // If the studio removes or empties the category a visitor has open, the gallery falls back to "All".
   const category = categories.includes(chosen) ? chosen : ALL_TAB;
@@ -403,6 +407,7 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
         <article
           key={`${block}-${item.number}`}
           className={styles.card}
+          dir={dir}
           data-card
           data-index={index}
           aria-hidden={original ? undefined : true}
@@ -426,14 +431,14 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
           <div className={styles.caption}>
             <h3 className={styles.name}>{item.title}</h3>
             <span className={`mono ${styles.view}`} aria-hidden="true">
-              View project
+              {text.viewProject}
             </span>
           </div>
           {/* Covers the whole card. Only the real (not repeated) cards can be tabbed to. */}
           <button
             type="button"
             className={styles.open}
-            aria-label={`View project: ${item.title}, ${item.images.length} photographs`}
+            aria-label={fill(plural(text.openProject, item.images.length, locale), { title: item.title })}
             tabIndex={original ? 0 : -1}
             onClick={() => {
               if (!moved.current) showProject(item);
@@ -463,8 +468,8 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
     >
       <div className={`container ${styles.header}`}>
         <div className={styles.heading}>
-          <p className="mono eyebrow kicker">CURATED GALLERY</p>
-          <h2 className={styles.title}>Selected Photographs</h2>
+          <p className="mono eyebrow kicker">{text.eyebrow}</p>
+          <h2 className={styles.title}>{text.title}</h2>
         </div>
 
         {showTabs && (
@@ -472,7 +477,7 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
             ref={tabsRef}
             className={styles.tabs}
             role="tablist"
-            aria-label="Gallery categories"
+            aria-label={text.tabsLabel}
             data-thumb={thumb ? "" : undefined}
           >
             {/* The sand pill that glides from tab to tab. Until it is measured, the chosen tab paints
@@ -493,11 +498,11 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
                 id={`gallery-tab-${index}`}
                 aria-selected={category === name}
                 aria-controls="gallery-panel"
-                aria-label={`${name}, ${counts(name)} ${counts(name) === 1 ? "project" : "projects"}`}
+                aria-label={fill(plural(text.tab, counts(name), locale), { name: name === ALL_TAB ? text.all : name })}
                 className={`mono keep-case ${styles.tab} ${category === name ? styles.tabActive : ""}`}
                 onClick={() => chooseCategory(name)}
               >
-                <span className={styles.tabName}>{name}</span>
+                <span className={styles.tabName}>{name === ALL_TAB ? text.all : name}</span>
                 <span className={styles.count} aria-hidden="true">
                   {counts(name)}
                 </span>
@@ -508,7 +513,7 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
       </div>
 
       {everything.length === 0 && (
-        <p className={`container ${styles.empty}`}>New projects are on their way. Please check back soon.</p>
+        <p className={`container ${styles.empty}`}>{text.empty}</p>
       )}
 
       {/* The strip runs from the left edge of the page to the right edge. The photograph in the
@@ -518,8 +523,11 @@ export default function Gallery({ categories, items: everything }: GalleryProps)
         id="gallery-panel"
         role={showTabs ? "tabpanel" : "region"}
         aria-labelledby={showTabs ? `gallery-tab-${tabs.indexOf(category)}` : undefined}
-        aria-label={showTabs ? undefined : "Selected photographs"}
+        aria-label={showTabs ? undefined : text.regionLabel}
         aria-roledescription="carousel"
+        // The strip is measured and scrolled with left-to-right maths (scrollLeft, offsets), so it stays left to
+        // right in every language. The cards inside it read in the page's direction (see `dir` on the card).
+        dir="ltr"
         tabIndex={items.length > 0 ? 0 : -1}
         className={`${styles.track} ${dragging ? styles.dragging : ""}`}
         onScroll={scheduleSettle}

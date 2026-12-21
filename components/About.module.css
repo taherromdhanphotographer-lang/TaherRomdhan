@@ -554,7 +554,7 @@
    it like the bar of a quotation. */
 .body {
   position: relative;
-  padding-left: 22px;
+  padding-inline-start: 22px;
   font-family: var(--font-hero), Georgia, "Times New Roman", serif;
   font-style: italic;
   /* 22px at a 1900px-wide screen, easing down on smaller ones. */
@@ -570,7 +570,7 @@
   position: absolute;
   top: 0.3em;
   bottom: 0.3em;
-  left: 0;
+  inset-inline-start: 0;
   width: 3px;
   border-radius: 3px;
   background: linear-gradient(180deg, var(--sand), var(--sand-deep));

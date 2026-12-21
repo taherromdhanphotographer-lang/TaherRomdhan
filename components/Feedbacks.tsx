@@ -2,6 +2,8 @@
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { TESTIMONIALS } from "@/lib/content";
+import { fill } from "@/lib/i18n/format";
+import { useI18n } from "./I18nProvider";
 import styles from "./Feedbacks.module.css";
 
 /** How many cards on each side of the middle one are drawn; the rest wait, invisible, off to the sides. */
@@ -36,6 +38,8 @@ function Star() {
  * card is set in sand instead of white.
  */
 export default function Feedbacks() {
+  const { locale, dir, t } = useI18n();
+  const text = t.feedbacks;
   const count = TESTIMONIALS.length;
   const [active, setActive] = useState(0);
   // While the pointer drags, the cards follow it (in pixels); null otherwise.
@@ -91,18 +95,19 @@ export default function Feedbacks() {
       <div className="container">
         <header className={styles.head}>
           <div className={styles.heading}>
-            <p className="mono eyebrow kicker">CLIENT FEEDBACKS</p>
+            <p className="mono eyebrow kicker">{text.eyebrow}</p>
             <h2 id="feedbacks-title" className={styles.title}>
-              Words from <span className={styles.mark}>recent collaborators and clients.</span>
+              {text.titleLead} <span className={styles.mark}>{text.titleMark}</span>
             </h2>
           </div>
-          <div className={styles.arrows}>
-            <button type="button" className={styles.arrow} onClick={() => go(-1)} aria-label="Previous feedback">
+          {/* The arrows follow the cards, which move left and right in every language. */}
+          <div className={styles.arrows} dir="ltr">
+            <button type="button" className={styles.arrow} onClick={() => go(-1)} aria-label={text.previous}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M19 12H5m6-6-6 6 6 6" />
               </svg>
             </button>
-            <button type="button" className={styles.arrow} onClick={() => go(1)} aria-label="Next feedback">
+            <button type="button" className={styles.arrow} onClick={() => go(1)} aria-label={text.next}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
@@ -115,7 +120,9 @@ export default function Feedbacks() {
         className={`${styles.viewport} ${drag !== null ? styles.dragging : ""}`}
         role="group"
         aria-roledescription="carousel"
-        aria-label="Client feedback"
+        aria-label={text.label}
+        // The cards slide left and right with the arrow keys and swipes in every language; their text reads in the page's direction.
+        dir="ltr"
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -125,7 +132,9 @@ export default function Feedbacks() {
         onDragStart={(event) => event.preventDefault()}
       >
         <div className={styles.stage} style={{ "--drag": `${drag ?? 0}px` } as CSSProperties}>
-          {TESTIMONIALS.map((item, index) => {
+          {TESTIMONIALS.map((testimonial, index) => {
+            // The Arabic page shows a card's Arabic quote and role when it has them.
+            const item = locale === "ar" && testimonial.ar ? { ...testimonial, ...testimonial.ar } : testimonial;
             const offset = offsetOf(index);
             const near = Math.abs(offset) <= REACH;
             return (
@@ -137,8 +146,9 @@ export default function Feedbacks() {
                 data-active={offset === 0 ? "" : undefined}
                 data-near={near ? "" : undefined}
                 role="group"
+                dir={dir}
                 aria-roledescription="slide"
-                aria-label={`${index + 1} of ${count}`}
+                aria-label={fill(text.slide, { i: index + 1, n: count })}
                 aria-hidden={near ? undefined : true}
                 inert={near ? undefined : true}
               >
@@ -146,7 +156,7 @@ export default function Feedbacks() {
                   <span className={styles.mark2} aria-hidden="true">
                     “
                   </span>
-                  <span className={styles.stars} role="img" aria-label="5 out of 5 stars">
+                  <span className={styles.stars} role="img" aria-label={text.stars}>
                     <Star />
                     <Star />
                     <Star />

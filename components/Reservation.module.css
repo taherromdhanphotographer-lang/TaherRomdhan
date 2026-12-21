@@ -297,7 +297,8 @@
   display: inline-flex;
   align-items: center;
   gap: 22px;
-  padding: 9px 9px 9px 34px;
+  padding-block: 9px;
+  padding-inline: 34px 9px;
   border: 0;
   border-radius: 9999px;
   background: var(--sand);
@@ -388,6 +389,11 @@
   transform: translateX(4px);
 }
 
+/* Right to left, the arrow points left, so it nudges left. */
+html[dir="rtl"] .cta:hover .ctaIcon svg {
+  transform: translateX(-4px);
+}
+
 .cta:active {
   transform: translateY(0) scale(0.97);
 }
@@ -433,7 +439,8 @@
 
   .cta {
     gap: 14px;
-    padding: 8px 8px 8px 22px;
+    padding-block: 8px;
+    padding-inline: 22px 8px;
     font-size: 12px;
   }
 

@@ -2,18 +2,20 @@
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { announceInterest } from "@/lib/collab";
-import { SITE, type CollabCategory, type Collaboration } from "@/lib/content";
-
-/** The filter that shows everything. It is not a category: the studio's own categories (their dashboard) come after it. */
-const ALL = "All";
+import type { CollabCategory, Collaboration } from "@/lib/content";
+import { fill, plural } from "@/lib/i18n/format";
 import CollabDialog from "./CollabDialog";
+import { useI18n } from "./I18nProvider";
 import Photo from "./Photo";
 import FlowBackdrop from "./FlowBackdrop";
 import styles from "./CollabShowcase.module.css";
 
-const FIRST_NAME = SITE.name.split(" ")[0];
+/** The filter that shows everything. It is not a category: the studio's own categories (their dashboard) come after it. */
+const ALL = "All";
 
+/** The arrow of a row, and of the preview's button: it points on to the work, so to the left when the page reads right to left. */
 function Arrow() {
+  const { dir } = useI18n();
   return (
     <svg
       width="20"
@@ -27,7 +29,7 @@ function Arrow() {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M5 12h14m-6-6 6 6-6 6" />
+      <path d={dir === "rtl" ? "M19 12H5m6-6-6 6 6 6" : "M5 12h14m-6-6 6 6-6 6"} />
     </svg>
   );
 }
@@ -38,6 +40,11 @@ function Arrow() {
  * or tabs to. Phones have no pointer to hover with, so there the rows carry their own thumbnail.
  */
 export default function CollabShowcase({ collaborations, categories }: { collaborations: Collaboration[]; categories: string[] }) {
+  const { locale, t } = useI18n();
+  const text = t.collab.showcase;
+  const FIRST_NAME = t.brand.firstName;
+  /** The name of a filter: "All" is ours to translate, a category is the studio's own word. */
+  const labelOf = (name: string) => (name === ALL ? text.all : name);
   const [category, setCategory] = useState<CollabCategory>(ALL);
   // The row being pointed at or focused; the preview follows it (the first row until then).
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
@@ -83,7 +90,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
         <div className={`container nav-width ${styles.header}`}>
           <div className={styles.heading}>
             <h2 className={styles.title}>
-              New work, <em className={styles.accent}>coming soon</em>
+              {text.emptyLead} <em className={styles.accent}>{text.emptyAccent}</em>
             </h2>
           </div>
         </div>
@@ -99,11 +106,11 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
       <div className={`container nav-width ${styles.header}`}>
         <div className={styles.heading}>
           <h2 className={styles.title}>
-            Work we made <em className={styles.accent}>together</em>
+            {text.titleLead} <em className={styles.accent}>{text.titleAccent}</em>
           </h2>
         </div>
 
-        <div className={styles.filters} role="group" aria-label="Filter collaborations">
+        <div className={styles.filters} role="group" aria-label={text.filterLabel}>
           {[ALL, ...categories].filter((name) => name === ALL || counts[name] > 0).map((name) => (
             <button
               key={name}
@@ -112,7 +119,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
               className={`mono ${styles.filter} ${category === name ? styles.filterActive : ""}`}
               onClick={() => setCategory(name)}
             >
-              {name}
+              {labelOf(name)}
               <span className={styles.count}>{counts[name]}</span>
             </button>
           ))}
@@ -120,7 +127,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
       </div>
 
       <p className="sr-only" aria-live="polite">
-        Showing {items.length} {items.length === 1 ? "collaboration" : "collaborations"}
+        {plural(text.showing, items.length, locale)}
         {category === ALL ? "" : `: ${category}`}
       </p>
 
@@ -138,7 +145,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
                 type="button"
                 className={styles.rowButton}
                 aria-haspopup="dialog"
-                aria-label={`View collaboration: ${item.title}, with ${item.partner}`}
+                aria-label={fill(text.viewRow, { title: item.title, partner: item.partner })}
                 onPointerEnter={() => setPreviewSlug(item.slug)}
                 onFocus={() => setPreviewSlug(item.slug)}
                 onClick={() => setOpen(item)}
@@ -209,7 +216,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
                       <p className={styles.stageTitle}>{item.title}</p>
                       <p className={styles.summary}>{item.summary}</p>
                       <span className={`mono ${styles.view}`}>
-                        View collaboration
+                        {text.view}
                         <span className={styles.viewArrow}>
                           <Arrow />
                         </span>

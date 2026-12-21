@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { COLLAB_PAGE, type Collaboration } from "@/lib/content";
+import type { Collaboration } from "@/lib/content";
+import type { Locale } from "@/lib/i18n/config";
+import { fill } from "@/lib/i18n/format";
+import { getDictionary } from "@/lib/i18n";
 import Bokeh, { type Light } from "./Bokeh";
 import CollabHeroDeck from "./CollabHeroDeck";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
 import styles from "./CollabHero.module.css";
-
-const WORDS = COLLAB_PAGE.title;
 
 /** Flowing lines drifting behind the hero (see FlowLines): sand and cream on the dark ink. Two
  *  drawings go opposite ways at different speeds. */
@@ -41,7 +42,9 @@ const LIGHTS: Light[] = [
   { x: 97, size: 42, blur: 4, alpha: 0.36, dur: 27, delay: -20, drift: -40 },
 ];
 
-export default function CollabHero({ collaborations }: { collaborations: Collaboration[] }) {
+export default function CollabHero({ collaborations, locale }: { collaborations: Collaboration[]; locale: Locale }) {
+  const text = getDictionary(locale).collab.hero;
+  const words = text.title;
   return (
     <section id="top" className={styles.hero}>
       {/* Two soft lights that drift slowly behind everything. */}
@@ -60,8 +63,8 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
           {/* One word per line, like the name on the home page. The visible words are hidden from
               screen readers, which get a plain sentence from the sr-only text. */}
           <h1 className={styles.title}>
-            <span className="sr-only">Collaborations: {WORDS.join(" ")}</span>
-            {WORDS.map((word, w) => (
+            <span className="sr-only">{fill(text.titleLabel, { title: words.join(" ") })}</span>
+            {words.map((word, w) => (
               <span
                 key={word}
                 className={`${styles.word} ${w === 0 ? styles.first : styles.second}`}
@@ -73,12 +76,12 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
             ))}
           </h1>
 
-          <p className={styles.lead}>{COLLAB_PAGE.lead}</p>
+          <p className={styles.lead}>{text.lead}</p>
 
           <div className={styles.actions}>
             {/* The arrow sits in its own dark chip inside the pill, and turns to point right on hover. */}
             <Link href="#request" className={`${styles.button} ${styles.primary}`}>
-              Propose a collaboration
+              {text.propose}
               <span className={styles.arrow} aria-hidden="true">
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d="M3.733 10.5 2.917 9.683l5.6-5.6H3.5V2.917h7v7H9.333V4.9l-5.6 5.6Z" fill="currentColor" />
@@ -86,7 +89,7 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
               </span>
             </Link>
             <Link href="#work" className={`${styles.button} ${styles.secondary}`}>
-              Browse the work
+              {text.browse}
             </Link>
           </div>
         </div>
@@ -96,7 +99,7 @@ export default function CollabHero({ collaborations }: { collaborations: Collabo
 
       {/* A quiet cue to keep scrolling: a thin track with a light running down it. */}
       <div className={styles.scroll} aria-hidden="true">
-        <span className="mono">Scroll</span>
+        <span className="mono">{text.scroll}</span>
         <span className={styles.scrollTrack}>
           <span className={styles.scrollDot} />
         </span>

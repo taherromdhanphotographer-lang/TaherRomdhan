@@ -2,7 +2,9 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Image from "next/image";
-import { POSES, POSE_GROUPS, poseCount, posesOf, poseSrc, type PoseGroup } from "@/lib/poses";
+import { fill, plural } from "@/lib/i18n/format";
+import { POSES, POSE_GROUPS, poseCount, posesOf, poseSrc, type Pose, type PoseGroup } from "@/lib/poses";
+import { useI18n } from "./I18nProvider";
 import styles from "./PoseSwiper.module.css";
 
 /** One decision on one pose. The list of them, in order, is what the visitor has swiped so far. */
@@ -51,6 +53,10 @@ type Props = {
  * and returning picks up where the visitor stopped.
  */
 export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, onForget, onReset }: Props) {
+  const { locale, dir, t } = useI18n();
+  const text = t.booking.swiper;
+  /** A pose's title in the page's language (English uses the one in lib/poses.ts). */
+  const titleOf = (pose: Pose) => text.titles[pose.id] ?? pose.title;
   const cardRef = useRef<HTMLDivElement>(null);
   // The finger or mouse that is dragging the top card: where it started and how fast it is moving.
   const drag = useRef<{ x: number; y: number; dx: number; lastX: number; lastTime: number; speed: number } | null>(null);
@@ -81,7 +87,7 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
     const finish = () => {
       flying.current = false;
       onSwipe(pose.id, like);
-      setAnnouncement(`${like ? "Liked" : "Skipped"} ${pose.title}.`);
+      setAnnouncement(fill(like ? text.announceLiked : text.announceSkipped, { title: titleOf(pose) }));
     };
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finish();
@@ -141,16 +147,16 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
   const undo = () => {
     if (flying.current || swipes.length === 0) return;
     onUndo();
-    setAnnouncement("Last swipe undone.");
+    setAnnouncement(text.announceUndone);
   };
 
   return (
     <div className={styles.swiper}>
       <div className={styles.bar}>
-        <div className={styles.tabs} role="group" aria-label="Show poses for">
-          {([{ id: "all", label: "All" }, ...POSE_GROUPS] as const).map((item) => (
+        <div className={styles.tabs} role="group" aria-label={text.showPosesFor}>
+          {([{ id: "all" }, ...POSE_GROUPS] as const).map((item) => (
             <button key={item.id} type="button" className={styles.tab} aria-pressed={group === item.id} onClick={() => onGroup(item.id)}>
-              {item.label}
+              {item.id === "all" ? text.all : text.groups[item.id]}
               <span className={styles.tabCount} aria-hidden="true">
                 {poseCount(item.id)}
               </span>
@@ -158,33 +164,35 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
           ))}
         </div>
         <div className={styles.status}>
-          <p className={`mono ${styles.left}`}>{deck.length === 0 ? "No more poses" : `${deck.length} left`}</p>
+          <p className={`mono ${styles.left}`}>{deck.length === 0 ? text.noMore : fill(text.left, { n: deck.length })}</p>
           {top && (
-            <button type="button" className={styles.undoButton} onClick={undo} disabled={swipes.length === 0} aria-label="Undo the last swipe">
+            <button type="button" className={styles.undoButton} onClick={undo} disabled={swipes.length === 0} aria-label={text.undoLast}>
               <Glyph path={UNDO} size={15} />
-              Undo
+              {text.undo}
             </button>
           )}
         </div>
       </div>
 
       {top ? (
-        /* Skip and Like sit on either side of the card on a wide screen, and under it on a phone. */
-        <div className={styles.arena}>
-          <button type="button" className={`${styles.round} ${styles.nope}`} onClick={() => decide(false)} aria-label={`Skip: ${top.title}`}>
+        /* Skip and Like sit on either side of the card on a wide screen, and under it on a phone. They stay
+           where the swipe goes (skip on the left, like on the right) in every language: the deck is a physical
+           gesture, so it is laid out left to right, and only the words on the cards follow the page. */
+        <div className={styles.arena} dir="ltr">
+          <button type="button" className={`${styles.round} ${styles.nope}`} onClick={() => decide(false)} aria-label={fill(text.skip, { title: titleOf(top) })}>
             <Glyph path={CROSS} />
           </button>
 
           {/* On a phone the Undo button moves here, between Skip and Like (the bar has no room for it). */}
-          <button type="button" className={styles.undoCenter} onClick={undo} disabled={swipes.length === 0} aria-label="Undo the last swipe">
+          <button type="button" className={styles.undoCenter} onClick={undo} disabled={swipes.length === 0} aria-label={text.undoLast}>
             <Glyph path={UNDO} size={18} />
           </button>
 
           <div
             className={styles.stage}
             role="group"
-            aria-roledescription="deck of pose cards"
-            aria-label="Poses. Press the right arrow key to like the pose on top, or the left arrow key to skip it."
+            aria-roledescription={text.deckRole}
+            aria-label={text.deckLabel}
             tabIndex={0}
             onKeyDown={onKeyDown}
           >
@@ -203,7 +211,7 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
                 <div className={styles.art}>
                   <Image
                     src={poseSrc(pose.id)}
-                    alt={depth === 0 ? pose.title : ""}
+                    alt={depth === 0 ? titleOf(pose) : ""}
                     fill
                     sizes="(max-width: 720px) 70vw, 380px"
                     priority={depth === 0}
@@ -211,42 +219,40 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
                     className={styles.image}
                   />
                 </div>
-                <div className={styles.caption}>
-                  <span className={styles.name}>{pose.title}</span>
-                  <span className={`mono ${styles.group}`}>{pose.group}</span>
+                <div className={styles.caption} dir={dir}>
+                  <span className={styles.name}>{titleOf(pose)}</span>
+                  <span className={`mono ${styles.group}`}>{text.groups[pose.group]}</span>
                 </div>
                 <span className={styles.tint} aria-hidden="true" />
                 <span className={`mono ${styles.stamp} ${styles.stampLike}`} aria-hidden="true">
-                  Like
+                  {text.stampLike}
                 </span>
                 <span className={`mono ${styles.stamp} ${styles.stampNope}`} aria-hidden="true">
-                  Nope
+                  {text.stampNope}
                 </span>
               </div>
             ))}
           </div>
 
-          <button type="button" className={`${styles.round} ${styles.like}`} onClick={() => decide(true)} aria-label={`Like: ${top.title}`}>
+          <button type="button" className={`${styles.round} ${styles.like}`} onClick={() => decide(true)} aria-label={fill(text.like, { title: titleOf(top) })}>
             <Glyph path={HEART} />
           </button>
         </div>
       ) : (
         <div className={styles.summary}>
-          <p className={styles.summaryTitle}>{swipes.length === 0 ? "No poses here" : group === "all" ? "That was every pose" : "That was every pose in this group"}</p>
+          <p className={styles.summaryTitle}>{swipes.length === 0 ? text.noPosesHere : group === "all" ? text.everyPose : text.everyPoseInGroup}</p>
           <p className={styles.summaryText}>
-            {liked.length === 0
-              ? "You have not liked any pose yet. That is fine: we will plan them together."
-              : `You liked ${liked.length === 1 ? "1 pose" : `${liked.length} poses`}. Tap one to take it back out.`}
+            {liked.length === 0 ? text.noneLiked : fill(text.liked, { poses: plural(t.booking.poses, liked.length, locale) })}
           </p>
           {liked.length > 0 && (
-            <ul className={styles.likedList} aria-label="Poses you liked">
+            <ul className={styles.likedList} aria-label={text.likedLabel}>
               {liked.map((pose) => (
                 <li key={pose.id}>
-                  <button type="button" className={styles.liked} onClick={() => onForget(pose.id)} aria-label={`Remove ${pose.title}`}>
+                  <button type="button" className={styles.liked} onClick={() => onForget(pose.id)} aria-label={fill(text.remove, { title: titleOf(pose) })}>
                     <span className={styles.likedArt}>
                       <Image src={poseSrc(pose.id)} alt="" fill sizes="84px" className={styles.image} draggable={false} />
                     </span>
-                    <span className={styles.likedName}>{pose.title}</span>
+                    <span className={styles.likedName}>{titleOf(pose)}</span>
                     <span className={styles.likedRemove} aria-hidden="true">
                       <Glyph path={CROSS} size={12} />
                     </span>
@@ -257,10 +263,10 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
           )}
           <div className={styles.summaryActions}>
             <button type="button" className={styles.textButton} onClick={undo} disabled={swipes.length === 0}>
-              Undo last swipe
+              {text.undoLastText}
             </button>
             <button type="button" className={styles.textButton} onClick={onReset} disabled={swipes.length === 0}>
-              Start over
+              {text.startOver}
             </button>
           </div>
         </div>

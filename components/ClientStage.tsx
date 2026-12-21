@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { signOutAction } from "@/app/login/actions";
+import { signOutAction } from "@/app/(site)/login/actions";
 import { formatMonth } from "@/lib/availability";
 import { groupPhotos, type MediaItem } from "@/lib/dashboard";
 import ClientPlayer from "./ClientPlayer";

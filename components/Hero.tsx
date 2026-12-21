@@ -1,5 +1,7 @@
 import Image from "next/image";
-import { CONTACT, HERO, HERO_WALL, SOCIAL_LINKS } from "@/lib/content";
+import { CONTACT, HERO_WALL, SOCIAL_LINKS } from "@/lib/content";
+import type { Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
 import SocialIcon from "./SocialIcon";
 import styles from "./Hero.module.css";
@@ -79,7 +81,8 @@ function PhotoWall() {
 const PHONE_ICON =
   "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z";
 
-export default function Hero() {
+export default function Hero({ locale }: { locale: Locale }) {
+  const t = getDictionary(locale).hero;
   return (
     <section id="top" className={styles.hero}>
       <PhotoWall />
@@ -88,17 +91,17 @@ export default function Hero() {
         <div className={styles.copy}>
           {/* The whole name on one line, first name and surname together. */}
           <h1 className={styles.title}>
-            <span className={styles.name}>{HERO.name}</span>
+            <span className={styles.name}>{t.name}</span>
           </h1>
 
           <p className={`mono eyebrow ${styles.tag}`}>
             <span className={styles.tagDot} aria-hidden="true" />
-            {HERO.slogan}
+            {t.slogan}
           </p>
 
           {/* Facebook and Instagram icons, then the phone number, in one row. */}
           <div className={styles.contact}>
-            <ul className={styles.socials} aria-label="Social media">
+            <ul className={styles.socials} aria-label={t.socialLabel}>
               {SOCIAL_LINKS.map((link) => (
                 <li key={link.name}>
                   <a href={link.href} className={styles.social} aria-label={link.label} target="_blank" rel="noopener noreferrer">
@@ -108,7 +111,7 @@ export default function Hero() {
               ))}
             </ul>
 
-            <a href={`tel:${CONTACT.phoneHref}`} className={`mono keep-case ${styles.phone}`}>
+            <a href={`tel:${CONTACT.phoneHref}`} dir="ltr" className={`mono keep-case ${styles.phone}`}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                 <path d={PHONE_ICON} />
               </svg>
