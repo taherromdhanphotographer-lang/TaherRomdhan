@@ -8,6 +8,44 @@
   --taken: #b3a798;
 }
 
+/* How a click is read: a day in or out, or the two ends of an interval. */
+.modes {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+}
+
+.mode {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--brown);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mode:hover:not([aria-pressed="true"]) {
+  background: var(--sand);
+}
+
+.mode[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.mode:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -249,6 +287,7 @@
   }
 
   .day,
+  .mode,
   .navButton {
     transition: none;
   }

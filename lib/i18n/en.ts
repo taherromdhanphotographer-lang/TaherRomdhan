@@ -110,7 +110,7 @@ export const en = {
     headings: {
       1: {
         title: "Choose your days",
-        hint: "Click the first day, then the last day of your interval, or just one day. We will agree the exact time together.",
+        hint: "Click the days you want: one day, or several days that are apart. To book days in a row, switch to Interval and click the first day, then the last day. We will agree the exact time together.",
       },
       2: { title: "Your details", hint: "Where are you, and how can we reach you?" },
       3: {
@@ -123,7 +123,7 @@ export const en = {
     poses: forms({ one: "1 pose", other: "{n} poses" }),
 
     // Step 1: the calendar and the days chosen.
-    yourInterval: "Your interval",
+    yourDays: "Your days",
     selectedDay: "Selected day",
     intervalTo: "to {date}",
     pickLast: " · now pick the last day, or continue with this day",
@@ -132,7 +132,8 @@ export const en = {
     noTimeText: "Just pick the day. We will get in touch to agree the exact time with you.",
     pickFirstTitle: "Pick your first day",
     pickFirstText:
-      "Then pick the last day to book an interval, or continue with just one day. Each day takes two reservations: a day marked 1/2 can still be booked.",
+      "Click one day, or several days that are apart. To book days in a row, switch to Interval and click the first and the last day. Each day takes two reservations: a day marked 1/2 can still be booked.",
+    removeHint: "Click a chosen day again to remove it.",
     availabilityError: "We could not check which days are taken. You can still choose: we will tell you if a day has gone.",
     selectDays: "Select your days",
 
@@ -188,8 +189,9 @@ export const en = {
       closed: "{date} is closed",
       unavailable: "{date} is not available",
       day: "{why}.",
-      tooLong: "An interval can be up to {max} days. Pick a last day on or before {date}.",
-      blocked: "{why}, so your interval cannot run through it. Pick a last day before it, or start over.",
+      tooMany: "A request can hold up to {max} days. Remove a day to add another.",
+      tooFar: "A request can hold up to {max} days. The furthest this interval can go is {date}.",
+      blocked: "{why}, so your interval cannot run through it. Pick a nearer day, or start over.",
     },
     /** What went wrong when sending. The reservation API answers with a `code` (see app/api/reservation/route.ts) and these are its words. */
     errors: {
@@ -223,6 +225,8 @@ export const en = {
       dayFull: "fully booked",
       dayClosed: "studio closed",
       dayUnavailable: "not available to book",
+      /** The two ways a click is read: a day in or out, or the two ends of an interval. */
+      mode: { label: "How to choose", days: "Days", interval: "Interval" },
     },
 
     swiper: {

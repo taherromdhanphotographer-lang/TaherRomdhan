@@ -218,8 +218,20 @@ export function rangeDays({ from, to }: DayRange): string[] {
   return days;
 }
 
+/** The days that follow each other, grouped: 3, 4, 5, 9, 10 gives 3 to 5 and 9 to 10. A day on its own is a run of one. */
+export function runsOf(days: readonly string[]): DayRange[] {
+  const runs: DayRange[] = [];
+  for (const day of [...new Set(days)].sort()) {
+    const last = runs[runs.length - 1];
+    if (last && addDays(last.to, 1) === day) last.to = day;
+    else runs.push({ from: day, to: day });
+  }
+  return runs;
+}
+
 /**
- * "Sat 12 Dec", or "Sat 12 Dec – Mon 14 Dec · 3 days" when the days are in a row, or each day when they are not.
+ * "Sat 12 Dec", or "Sat 12 Dec – Mon 14 Dec · 3 days" when the days are in a row, or each stretch when they are
+ * not: "Sat 12 Dec – Mon 14 Dec · Thu 17 Dec".
  * `countLabel` words the number of days ("3 days"); the public pages give it in their own language.
  */
 export function describeDays(
@@ -227,26 +239,37 @@ export function describeDays(
   format: (iso: string) => string = formatShortDate,
   countLabel: (count: number) => string = (count) => `${count} days`,
 ): string {
-  if (days.length === 0) return "";
-  if (days.length === 1) return format(days[0]);
-  const inARow = days.every((day, index) => index === 0 || addDays(days[index - 1], 1) === day);
-  return inARow ? `${format(days[0])} – ${format(days[days.length - 1])} · ${countLabel(days.length)}` : days.map((day) => format(day)).join(" · ");
+  const runs = runsOf(days);
+  if (runs.length === 0) return "";
+  const one = (run: DayRange) => (run.from === run.to ? format(run.from) : `${format(run.from)} – ${format(run.to)}`);
+  if (runs.length > 1) return runs.map(one).join(" · ");
+  const [run] = runs;
+  return run.from === run.to ? format(run.from) : `${one(run)} · ${countLabel(rangeDays(run).length)}`;
 }
 
 /**
- * What the visitor has picked on the calendar. They click the first day of their interval, then its
- * last day (or the first day again to keep just that one day).
- *   range    the days picked so far (null: nothing yet)
- *   picking  the first day is chosen and the last one is awaited
+ * How a click on the calendar is read.
+ *   days      each click takes a day in, or out: one day, or several that are apart
+ *   interval  a click on a first day, then a click on a last day: every day between them is taken in
+ * Either way the visitor can mix the two, and the days chosen so far are kept when the way changes.
  */
-export type Picked = { range: DayRange | null; picking: boolean };
+export type PickMode = "days" | "interval";
+
+/**
+ * What the visitor has picked on the calendar.
+ *   days    every day chosen so far, earliest first (they can be apart: 3, 4, 5 and 9)
+ *   anchor  in the interval mode, the first day of an interval whose last day is awaited (else null)
+ */
+export type Picked = { days: readonly string[]; anchor: string | null };
+
+export const NOTHING_PICKED: Picked = { days: [], anchor: null };
 
 /** Why a click on the calendar was refused. The caller words it (in the visitor's language). */
 export type PickProblem =
   /** The day that was clicked cannot be booked. */
   | { kind: "day"; day: string; status: "full" | "closed" | "unavailable" }
-  /** The interval would be longer than `MAX_BOOKING_DAYS`; `lastDay` is the latest last day that fits. */
-  | { kind: "tooLong"; max: number; lastDay: string }
+  /** A request holds up to `max` days in all. `reach` is the furthest day an interval can go to, if it can go further at all. */
+  | { kind: "tooMany"; max: number; reach: string | null }
   /** A day inside the interval cannot be booked, so the interval cannot run through it. */
   | { kind: "blocked"; day: string; status: "full" | "closed" | "unavailable" };
 
@@ -254,31 +277,53 @@ export type PickProblem =
 export type PickResult = Picked & { problem?: PickProblem };
 
 /**
- * The click on a day, as a step of the picking above. An interval has to be free all the way: a
- * day that is fully booked (or closed) inside it is refused, and so is more than `MAX_BOOKING_DAYS`.
- * A day with one confirmed reservation ("1/2") is free, so an interval can run through it.
+ * The click on a day, as a step of the picking above. A day that is already chosen is taken out again
+ * (unless it is the last day of the interval being made). An interval has to be free all the way: a day
+ * that is fully booked (or closed) inside it is refused. A day with one confirmed reservation ("1/2") is
+ * free, so an interval can run through it. A request holds `MAX_BOOKING_DAYS` days in all.
  * `booked` is how many confirmed reservations each day has.
  */
-export function pickDay(state: Picked, iso: string, today: string, booked: Readonly<Record<string, number>>): PickResult {
+export function pickDay(state: Picked, iso: string, mode: PickMode, today: string, booked: Readonly<Record<string, number>>): PickResult {
   const status = (day: string) => getDayStatus(day, today, booked[day] ?? 0);
   const refusal = (day: string): "full" | "closed" | "unavailable" => {
     const kind = status(day);
     return kind === "full" || kind === "closed" ? kind : "unavailable";
   };
+  const union = (more: readonly string[]) => [...new Set([...state.days, ...more])].sort();
 
+  // Only the interval mode waits for a last day.
+  const first = mode === "interval" ? state.anchor : null;
+
+  if (first === null && state.days.includes(iso)) return { days: state.days.filter((day) => day !== iso), anchor: null };
   if (status(iso) !== "open") return { ...state, problem: { kind: "day", day: iso, status: refusal(iso) } };
 
-  const { range, picking } = state;
-  if (!picking || !range) return { range: { from: iso, to: iso }, picking: true };
-  if (iso === range.from) return { range, picking: false };
-  // An earlier day starts a new interval from there.
-  if (iso < range.from) return { range: { from: iso, to: iso }, picking: true };
-
-  const days = rangeDays({ from: range.from, to: iso });
-  if (days.length > MAX_BOOKING_DAYS) {
-    return { ...state, problem: { kind: "tooLong", max: MAX_BOOKING_DAYS, lastDay: addDays(range.from, MAX_BOOKING_DAYS - 1) } };
+  if (first === null) {
+    const days = union([iso]);
+    if (days.length > MAX_BOOKING_DAYS) return { ...state, problem: { kind: "tooMany", max: MAX_BOOKING_DAYS, reach: null } };
+    // In the interval mode this day is the first of an interval: its last day is awaited.
+    return { days, anchor: mode === "interval" ? iso : null };
   }
-  const blocked = days.find((day) => status(day) !== "open");
+
+  // The first day again: it stays on its own, nothing more is awaited.
+  if (iso === first) return { days: state.days, anchor: null };
+
+  const forward = iso > first;
+  const span = rangeDays(forward ? { from: first, to: iso } : { from: iso, to: first });
+  const blocked = span.find((day) => status(day) !== "open");
   if (blocked) return { ...state, problem: { kind: "blocked", day: blocked, status: refusal(blocked) } };
-  return { range: { from: range.from, to: iso }, picking: false };
+
+  const days = union(span);
+  if (days.length > MAX_BOOKING_DAYS) {
+    // How far the interval can reach from the first day before the request holds too many days.
+    const outward = forward ? span : [...span].reverse();
+    const held = new Set(state.days);
+    let reach: string | null = null;
+    for (const day of outward.slice(1)) {
+      held.add(day);
+      if (held.size > MAX_BOOKING_DAYS) break;
+      reach = day;
+    }
+    return { ...state, problem: { kind: "tooMany", max: MAX_BOOKING_DAYS, reach } };
+  }
+  return { days, anchor: null };
 }

@@ -87,12 +87,12 @@ export const SITE = {
 
 /**
  * How visitors reach the studio about a collaboration: directly, by phone or email. There is no form.
- * REPLACE these placeholders with the real number and address.
+ * The email is still a placeholder: REPLACE it with the real address.
  */
 export const CONTACT = {
-  phone: "+216 00 000 000",
+  phone: "+216 24 088 898",
   /** The same number in the form a phone can dial: the country code and digits only. */
-  phoneHref: "+21600000000",
+  phoneHref: "+21624088898",
   email: "hello@example.com",
 };
 
@@ -124,12 +124,12 @@ export const CLIENT_AREA_HREF = "/login";
 export type SocialName = "instagram" | "facebook" | "youtube" | "x";
 
 /**
- * Small icon links in the hero, next to the phone number: Facebook and Instagram only. These point at
- * each platform's home page for now — replace every `href` with the real profile URL.
+ * Small icon links in the hero, next to the phone number: Facebook and Instagram only, each pointing at the
+ * studio's own profile.
  */
 export const SOCIAL_LINKS: { name: SocialName; label: string; href: string }[] = [
-  { name: "facebook", label: "Facebook", href: "https://www.facebook.com/" },
-  { name: "instagram", label: "Instagram", href: "https://www.instagram.com/" },
+  { name: "facebook", label: "Facebook", href: "https://www.facebook.com/profile.php?id=61574995272918" },
+  { name: "instagram", label: "Instagram", href: "https://www.instagram.com/taher.romdhan/" },
 ];
 
 /**

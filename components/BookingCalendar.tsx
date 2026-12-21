@@ -11,8 +11,8 @@ import {
   getDayStatus,
   latestBookable,
   weekdayOf,
-  type DayRange,
   type DayStatus,
+  type PickMode,
 } from "@/lib/availability";
 import { fill } from "@/lib/i18n/format";
 import { useI18n } from "./I18nProvider";
@@ -21,18 +21,21 @@ import styles from "./BookingCalendar.module.css";
 type BookingCalendarProps = {
   /** Today (ISO), according to the visitor's clock. */
   today: string;
-  /** The days chosen so far: an interval, or a single day (the same day twice). */
-  range: DayRange | null;
-  /** The first day is chosen and the last is awaited: the days after it preview the interval. */
-  picking: boolean;
+  /** The days chosen so far, earliest first: one day, several that are apart, intervals, or all of these. */
+  days: readonly string[];
+  /** How a click is read: a day taken in or out, or the first and last day of an interval. */
+  mode: PickMode;
+  onMode: (mode: PickMode) => void;
+  /** In the interval mode, the first day of an interval whose last day is awaited: the days up to the pointer preview it. */
+  anchor: string | null;
   /** How many reservations hold each day. Each day takes `DAY_CAPACITY`, so a day with one reads "1/2". */
   booked: Readonly<Record<string, number>>;
-  /** A click on a day that can be booked (the parent decides what it means for the interval). */
+  /** A click on a day (the parent decides what it means: a day in or out, or an end of an interval). */
   onPick: (iso: string) => void;
 };
 
 /** Mondays-first month grid. Each day shows whether it can be booked. */
-export default function BookingCalendar({ today, range, picking, booked, onPick }: BookingCalendarProps) {
+export default function BookingCalendar({ today, days, mode, onMode, anchor, booked, onPick }: BookingCalendarProps) {
   const { locale, dir, t } = useI18n();
   const text = t.booking.calendar;
   const rtl = dir === "rtl";
@@ -55,9 +58,10 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
   const min = earliestBookable(today);
   const max = latestBookable(today);
 
-  const [month, setMonth] = useState((range?.from ?? min).slice(0, 7));
+  const chosen = useMemo(() => new Set(days), [days]);
+  const [month, setMonth] = useState((days[0] ?? min).slice(0, 7));
   // The one day in the grid that is in the tab order (arrow keys move it).
-  const [cursor, setCursor] = useState(range?.from ?? min);
+  const [cursor, setCursor] = useState(days[0] ?? min);
   // The day under the pointer (or focus) while the last day is awaited: it previews the interval.
   const [hover, setHover] = useState<string | null>(null);
   const moveFocus = useRef(false);
@@ -108,6 +112,20 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
 
   return (
     <div className={styles.calendar}>
+      <div className={styles.modes} role="group" aria-label={text.mode.label}>
+        {(["days", "interval"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={styles.mode}
+            aria-pressed={mode === option}
+            onClick={() => mode !== option && onMode(option)}
+          >
+            {text.mode[option]}
+          </button>
+        ))}
+      </div>
+
       <div className={styles.head}>
         <h3 className={styles.month} aria-live="polite">
           {format.month(month)}
@@ -163,10 +181,12 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
           const held = booked[iso] ?? 0;
           const status = getDayStatus(iso, today, held);
           const selectable = status === "open";
-          const inRange = range !== null && iso >= range.from && iso <= range.to;
-          const isEdge = range !== null && (iso === range.from || iso === range.to);
+          const isChosen = chosen.has(iso);
+          // A chosen day that has a chosen day on both sides is inside a stretch; the others are where a stretch starts or ends.
+          const inside = isChosen && chosen.has(addDays(iso, -1)) && chosen.has(addDays(iso, 1));
           // While the last day is awaited, the days between the first one and the pointer show the interval.
-          const previewing = picking && range !== null && hover !== null && iso > range.from && iso <= hover;
+          const previewing =
+            anchor !== null && hover !== null && iso >= (anchor < hover ? anchor : hover) && iso <= (anchor < hover ? hover : anchor);
           // Only days that can be booked show how many places are taken.
           const counted = held > 0 && (status === "open" || status === "full");
           return (
@@ -177,20 +197,20 @@ export default function BookingCalendar({ today, range, picking, booked, onPick 
               data-date={iso}
               data-status={status}
               data-held={counted ? Math.min(held, DAY_CAPACITY) : undefined}
-              data-selected={isEdge ? "" : undefined}
-              data-between={inRange && !isEdge ? "" : undefined}
-              data-preview={previewing && !inRange ? "" : undefined}
-              aria-pressed={inRange}
+              data-selected={isChosen && !inside ? "" : undefined}
+              data-between={inside ? "" : undefined}
+              data-preview={previewing && !isChosen ? "" : undefined}
+              aria-pressed={isChosen}
               // Unavailable days stay focusable, so a screen reader can say why they are unavailable.
               aria-disabled={!selectable}
               tabIndex={iso === focusDay ? 0 : -1}
-              aria-label={fill(inRange ? text.daySelectedLabel : text.dayLabel, { date: format.long(iso), state: describe(status, held) })}
+              aria-label={fill(isChosen ? text.daySelectedLabel : text.dayLabel, { date: format.long(iso), state: describe(status, held) })}
               onClick={() => {
                 setCursor(iso);
-                if (selectable) onPick(iso);
+                if (selectable || isChosen) onPick(iso);
               }}
-              onMouseEnter={() => picking && selectable && setHover(iso)}
-              onFocus={() => picking && selectable && setHover(iso)}
+              onMouseEnter={() => anchor !== null && selectable && setHover(iso)}
+              onFocus={() => anchor !== null && selectable && setHover(iso)}
             >
               <span className={styles.number}>{index + 1}</span>
               {counted ? (

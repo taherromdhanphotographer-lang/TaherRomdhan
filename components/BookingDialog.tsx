@@ -2,7 +2,18 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { MAX_BOOKING_DAYS, dateFormats, describeDays, localISO, pickDay, rangeDays, type Picked, type PickProblem } from "@/lib/availability";
+import {
+  MAX_BOOKING_DAYS,
+  NOTHING_PICKED,
+  dateFormats,
+  describeDays,
+  localISO,
+  pickDay,
+  runsOf,
+  type PickMode,
+  type Picked,
+  type PickProblem,
+} from "@/lib/availability";
 import { isValidAddress, isValidPhone } from "@/lib/booking";
 import { fill, plural } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/types";
@@ -90,8 +101,9 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const [today] = useState(() => localISO(new Date()));
   const [step, setStep] = useState<Step>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
-  // The days picked on the calendar: an interval, and whether its last day is still awaited.
-  const [picked, setPicked] = useState<Picked>({ range: null, picking: false });
+  // The days picked on the calendar (one, several apart, intervals, or a mix), and how a click is read.
+  const [picked, setPicked] = useState<Picked>(NOTHING_PICKED);
+  const [mode, setMode] = useState<PickMode>("days");
   // Why the last click was refused, or why the days had to be chosen again.
   const [notice, setNotice] = useState<string | null>(null);
   // How many reservations hold each day (each day takes two), as the server counts them now.
@@ -122,8 +134,8 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
     headingRef.current?.focus({ preventScroll: true });
   }, [step]);
 
-  const { range, picking } = picked;
-  const days = useMemo(() => (range ? rangeDays(range) : []), [range]);
+  const { days, anchor } = picked;
+  const runs = useMemo(() => runsOf(days), [days]);
 
   const showCounts = useCallback((counts: Record<string, number> | null) => {
     // Without the counts the calendar still works: the server checks every day again when sending.
@@ -154,15 +166,17 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
   /** Why a click on the calendar was refused, in words. */
   const describeProblem = (problem: PickProblem): string => {
-    if (problem.kind === "tooLong") {
-      return fill(text.problems.tooLong, { max: problem.max, date: format.short(problem.lastDay) });
+    if (problem.kind === "tooMany") {
+      return problem.reach
+        ? fill(text.problems.tooFar, { max: problem.max, date: format.short(problem.reach) })
+        : fill(text.problems.tooMany, { max: problem.max });
     }
     const why = (day: string, status: "full" | "closed" | "unavailable") => fill(text.problems[status], { date: format.short(day) });
     return fill(problem.kind === "day" ? text.problems.day : text.problems.blocked, { why: why(problem.day, problem.status) });
   };
 
   const pick = (iso: string) => {
-    const { problem, ...next } = pickDay(picked, iso, today, booked);
+    const { problem, ...next } = pickDay(picked, iso, mode, today, booked);
     setNotice(problem ? describeProblem(problem) : null);
     if (problem) return;
     setPicked(next);
@@ -174,7 +188,14 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   };
 
   const startOver = () => {
-    setPicked({ range: null, picking: false });
+    setPicked(NOTHING_PICKED);
+    setNotice(null);
+  };
+
+  /** Another way to read clicks. The days chosen so far stay; an interval that awaited its last day stops waiting. */
+  const changeMode = (next: PickMode) => {
+    setMode(next);
+    setPicked((current) => ({ ...current, anchor: null }));
     setNotice(null);
   };
 
@@ -253,7 +274,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         // Show the real counts again and let the visitor choose again.
         const data: { reason?: string; dates?: string[] } | null = await response.json().catch(() => null);
         showCounts(await fetchBooked());
-        setPicked({ range: null, picking: false });
+        setPicked(NOTHING_PICKED);
         setNotice(conflictMessage(data));
         goTo(1);
       } else {
@@ -307,7 +328,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         <div key={step} className={styles.pane} data-direction={direction} data-initial={navigated ? undefined : ""}>
           {step === 1 && (
             <div className={styles.dateStep}>
-              <BookingCalendar today={today} range={range} picking={picking} booked={booked} onPick={pick} />
+              <BookingCalendar today={today} days={days} mode={mode} onMode={changeMode} anchor={anchor} booked={booked} onPick={pick} />
 
               <div ref={timesRef} className={styles.times}>
                 {notice && (
@@ -316,17 +337,22 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                   </p>
                 )}
 
-                {range ? (
+                {days.length > 0 ? (
                   <>
-                    <p className="mono eyebrow">{days.length > 1 ? text.yourInterval : text.selectedDay}</p>
-                    <p className={styles.chosenDate}>
-                      {format.long(range.from)}
-                      {days.length > 1 && <span className={styles.chosenTo}>{fill(text.intervalTo, { date: format.long(range.to) })}</span>}
-                    </p>
+                    <p className="mono eyebrow">{days.length > 1 ? text.yourDays : text.selectedDay}</p>
+                    <div className={styles.chosenList} data-many={runs.length > 1 ? "" : undefined}>
+                      {runs.map((run) => (
+                        <p key={run.from} className={styles.chosenDate}>
+                          {format.long(run.from)}
+                          {run.to !== run.from && <span className={styles.chosenTo}>{fill(text.intervalTo, { date: format.long(run.to) })}</span>}
+                        </p>
+                      ))}
+                    </div>
                     <p className={`mono ${styles.chosenMeta}`} aria-live="polite">
                       {daysLabel(days.length)}
-                      {picking ? text.pickLast : ""}
+                      {anchor ? text.pickLast : ""}
                     </p>
+                    <p className={styles.removeHint}>{text.removeHint}</p>
                     <button type="button" className={`${styles.link} ${styles.startOver}`} onClick={startOver}>
                       {text.startOver}
                     </button>
@@ -356,7 +382,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {step === 2 && range && (
+          {step === 2 && days.length > 0 && (
             <form id={`${uid}-form`} className={styles.detailsStep} onSubmit={continueToPoses} noValidate>
               <div className={styles.summary}>
                 <span className={styles.summaryIcon}>
@@ -474,7 +500,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
             />
           )}
 
-          {step === 4 && range && (
+          {step === 4 && days.length > 0 && (
             <div className={styles.doneStep}>
               <span className={styles.doneMark} aria-hidden="true">
                 <svg viewBox="0 0 52 52" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -542,15 +568,16 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         {step === 1 && (
           <>
             <p className={styles.footNote} aria-live="polite">
-              {range ? <strong>{describeDays(days, format.short, daysLabel)}</strong> : text.selectDays}
+              {/* Several stretches are listed in full above the foot: here only how many days, so the line stays short. */}
+              {days.length > 0 ? <strong>{runs.length > 1 ? daysLabel(days.length) : describeDays(days, format.short, daysLabel)}</strong> : text.selectDays}
             </p>
             <button
               type="button"
               className={styles.primary}
-              disabled={!range}
+              disabled={days.length === 0}
               onClick={() => {
                 // A first day on its own is a single day: nothing more is awaited.
-                setPicked((current) => ({ ...current, picking: false }));
+                setPicked((current) => ({ ...current, anchor: null }));
                 goTo(2);
               }}
             >

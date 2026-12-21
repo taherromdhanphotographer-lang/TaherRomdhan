@@ -13,7 +13,8 @@ function text(value: unknown, max: number): string | null {
 
 /**
  * The days asked for: `preferredDates` (a list), or `preferredDate` (one day) from older pages. Returns
- * them without repeats, or null when it is not a list of one to `MAX_BOOKING_DAYS` short strings.
+ * them without repeats and earliest first, or null when it is not a list of one to `MAX_BOOKING_DAYS` short strings.
+ * The days can be apart: one day, several separate days, a stretch of days, or any mix.
  */
 function readDates(body: Record<string, unknown>): string[] | null {
   const asked = Array.isArray(body.preferredDates) ? body.preferredDates : typeof body.preferredDate === "string" ? [body.preferredDate] : null;
@@ -24,7 +25,8 @@ function readDates(body: Record<string, unknown>): string[] | null {
     if (!day) return null;
     if (!days.includes(day)) days.push(day);
   }
-  return days;
+  // Earliest first: the days can be apart, and the studio reads them in order. (ISO dates sort as text.)
+  return days.sort();
 }
 
 /**

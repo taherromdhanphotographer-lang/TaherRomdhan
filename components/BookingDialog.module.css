@@ -338,6 +338,33 @@ html[dir="rtl"] .pane[data-initial] {
   letter-spacing: -0.6px;
 }
 
+/* One line for each stretch of days. With several stretches the lines are smaller, so the list stays short. */
+.chosenList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chosenList[data-many] .chosenDate {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.3px;
+}
+
+.chosenList[data-many] .chosenTo {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.removeHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--brown);
+}
+
 /* The last day of an interval, under the first. */
 .chosenTo {
   display: block;
