@@ -1,13 +1,14 @@
 /* ---- The pose deck: step 3 of the reservation ----
    A stack of cards. The top one follows the finger (or the mouse) and tilts as it goes; a green LIKE
-   fades in towards the right and a red NOPE towards the left. The pictures are drawn on white, so
-   they are multiplied into the card: the white drops out and the card shows through. */
+   fades in towards the right and a red NOPE towards the left. */
 
 .swiper {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  /* No grey box flashing over what is tapped on a phone. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .bar {
@@ -192,6 +193,13 @@
     opacity 0.3s ease;
 }
 
+/* A card joining the bottom of the stack fades in rather than popping up. */
+@starting-style {
+  .card[data-depth="2"] {
+    opacity: 0;
+  }
+}
+
 .card[data-depth="0"] {
   z-index: 3;
   cursor: grab;
@@ -225,7 +233,6 @@
   box-sizing: border-box;
   padding: 14px 14px 4px;
   object-fit: contain;
-  mix-blend-mode: multiply;
   pointer-events: none;
 }
 
@@ -305,6 +312,16 @@
   border-color: #b3402f;
   opacity: var(--nope, 0);
   transform: rotate(14deg);
+}
+
+/* The pictures of the next cards, fetched before they are needed. Never seen. */
+.preload {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* ---- The round buttons ---- */

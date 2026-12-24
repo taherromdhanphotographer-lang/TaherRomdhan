@@ -16,7 +16,7 @@ where each one is.
 
 ## Apply the migrations
 
-Run the six files of `supabase/migrations/`, **in order** (the numbers in their names are the order). Either:
+Run the seven files of `supabase/migrations/`, **in order** (the numbers in their names are the order). Either:
 
 - **SQL Editor** (no tools needed): open each file, paste it, **Run**. One at a time, in order.
 - **CLI**: `npx supabase login`, then in this folder `npx supabase init` (once; it only adds `supabase/config.toml`),
@@ -36,6 +36,7 @@ check that broke: send it to me. It is safe on a database that already has data.
 | `…_functions` | the writes that touch several rows, as functions: `save_work`, `reserve_file`, `save_collaboration`, reorders… |
 | `…_security` | row level security on every table, no privileges for the public roles |
 | `…_session_type_optional` | a reservation may have no session type (the booking form does not ask for one) |
+| `…_hero_images` | `hero_images` (the home page's hero photographs) and `replace_hero_images` |
 
 ### Files
 

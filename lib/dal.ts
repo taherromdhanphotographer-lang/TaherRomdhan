@@ -4,8 +4,9 @@ import { requireAdmin, requireClient } from "./auth";
 import { toScheduleBooking } from "./agenda";
 import { utcISO } from "./availability";
 import { withNumbers } from "./collaborations";
-import type { Collaboration } from "./content";
+import { PHOTO_LIBRARY, type Collaboration } from "./content";
 import { numberGallery, type NumberedCategory } from "./gallery-model";
+import { listHeroImages } from "./store/hero";
 import {
   countBookedDays,
   toClient,
@@ -61,6 +62,18 @@ export async function getCollabAdminData(): Promise<CollabAdminData> {
 export async function listAdminGallery(): Promise<NumberedCategory[]> {
   await requireAdmin();
   return numberGallery(await listGallery());
+}
+
+/** The hero's chosen photographs, and all it can choose from: the gallery's uploads and the site's own library. */
+export async function getHeroAdminData(): Promise<{ selected: string[]; available: { src: string; alt: string }[]; ready: boolean }> {
+  await requireAdmin();
+  const [hero, gallery] = await Promise.all([listHeroImages(), listGallery()]);
+  const inGallery = gallery.flatMap((category) => category.projects.flatMap((project) => project.images));
+  // Each address once. An upload that is only in the hero is in neither list, so it is added.
+  const available = new Map<string, { src: string; alt: string }>();
+  for (const src of hero ?? []) available.set(src, { src, alt: "Photograph in the hero" });
+  for (const { src, alt } of [...inGallery, ...PHOTO_LIBRARY]) available.set(src, { src, alt });
+  return { selected: hero ?? [], available: [...available.values()], ready: hero !== null };
 }
 
 /** An accepted booking, with everything the agenda shows about it. */

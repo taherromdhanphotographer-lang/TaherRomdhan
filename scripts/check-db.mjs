@@ -43,6 +43,7 @@ const tables = [
   "gallery_categories",
   "gallery_projects",
   "gallery_images",
+  "hero_images",
   "reservations",
   "reservation_days",
   "collab_requests",

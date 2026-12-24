@@ -24,6 +24,7 @@ import {
   type NumberedProject,
 } from "@/lib/gallery-model";
 import DashDialog from "./DashDialog";
+import GalleryTabs from "./GalleryTabs";
 import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import order from "./CollabManager.module.css";
@@ -119,6 +120,8 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
           </button>
         </div>
       </header>
+
+      <GalleryTabs current="/admin/gallery" />
 
       {categories.length === 0 ? (
         <div className={`${styles.card} ${styles.empty}`}>

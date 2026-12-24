@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CONTACT, HERO_WALL, SOCIAL_LINKS } from "@/lib/content";
+import { CONTACT, HERO_WALL, SOCIAL_LINKS, type WallTile } from "@/lib/content";
 import type { Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
@@ -39,12 +39,12 @@ const LINES_B: FlowLine[] = [
   { y: 850, amp: 140, flip: -1, width: 1, opacity: 0.85, color: CREAM },
 ];
 
-function PhotoWall() {
+function PhotoWall({ columns }: { columns: WallTile[][] }) {
   return (
     <div className={styles.wall} aria-hidden="true">
       <FlowLines lines={LINES_A} className={`${styles.lines} ${styles.linesA}`} />
       <FlowLines lines={LINES_B} className={`${styles.lines} ${styles.linesB}`} />
-      {HERO_WALL.map((tiles, column) => (
+      {columns.map((tiles, column) => (
         <div key={column} className={styles.column}>
           <div
             className={`${styles.track} ${column % 2 === 1 ? styles.down : styles.up}`}
@@ -81,11 +81,12 @@ function PhotoWall() {
 const PHONE_ICON =
   "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z";
 
-export default function Hero({ locale }: { locale: Locale }) {
+/** `wall` is the studio's choice of photographs (lib/hero-model.ts); empty means the site's own set. */
+export default function Hero({ locale, wall }: { locale: Locale; wall: WallTile[][] }) {
   const t = getDictionary(locale).hero;
   return (
     <section id="top" className={styles.hero}>
-      <PhotoWall />
+      <PhotoWall columns={wall.length > 0 ? wall : HERO_WALL} />
 
       <div className={`container ${styles.grid}`}>
         <div className={styles.copy}>

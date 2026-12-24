@@ -974,6 +974,15 @@
   }
 }
 
+/* Phones and tablets: no white flash over the photograph when the lens is tapped (the viewfinder corners still play), and no
+   highlight left behind by the tap (a touch screen keeps :hover on until something else is touched). */
+@media (max-width: 900px), (hover: none) {
+  .flash,
+  .glare {
+    display: none;
+  }
+}
+
 /* Keep this block last: it must override the rules above. Everything simply shows, still. */
 @media (prefers-reduced-motion: reduce) {
   .tilt,

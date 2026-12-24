@@ -17,6 +17,10 @@ const FLICK_SPEED = 0.6;
 const FLY_MS = 320;
 /** How many cards are drawn: the one on top and the ones waiting under it. */
 const VISIBLE = 3;
+/** How many pictures beyond those are fetched ahead, so that no card arrives blank. */
+const AHEAD = 3;
+/** The same for a card and for its fetch ahead, so both ask for the same file. */
+const CARD_SIZES = "(max-width: 720px) 70vw, 380px";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -213,8 +217,8 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
                     src={poseSrc(pose.id)}
                     alt={depth === 0 ? titleOf(pose) : ""}
                     fill
-                    sizes="(max-width: 720px) 70vw, 380px"
-                    priority={depth === 0}
+                    sizes={CARD_SIZES}
+                    loading="eager"
                     draggable={false}
                     className={styles.image}
                   />
@@ -271,6 +275,12 @@ export default function PoseSwiper({ swipes, group, onGroup, onSwipe, onUndo, on
           </div>
         </div>
       )}
+
+      <div className={styles.preload} aria-hidden="true">
+        {deck.slice(VISIBLE, VISIBLE + AHEAD).map((pose) => (
+          <Image key={pose.id} src={poseSrc(pose.id)} alt="" width={380} height={507} sizes={CARD_SIZES} loading="eager" />
+        ))}
+      </div>
 
       {/* Tells screen readers what a swipe did. */}
       <p className={styles.srOnly} aria-live="polite">

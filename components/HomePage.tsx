@@ -8,6 +8,8 @@ import { I18nProvider } from "@/components/I18nProvider";
 import Reservation from "@/components/Reservation";
 import Ticker from "@/components/Ticker";
 import { getGallery } from "@/lib/gallery";
+import { getHeroImages } from "@/lib/hero";
+import { heroWall } from "@/lib/hero-model";
 import { getDictionary } from "@/lib/i18n";
 import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
 
@@ -17,7 +19,7 @@ import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
  */
 export default async function HomePage({ locale }: { locale: Locale }) {
   // The studio edits the gallery in the dashboard; the read is cached, so the page stays static until it does.
-  const gallery = await getGallery();
+  const [gallery, heroImages] = await Promise.all([getGallery(), getHeroImages()]);
 
   return (
     <I18nProvider locale={locale} dictionary={getDictionary(locale)}>
@@ -25,7 +27,7 @@ export default async function HomePage({ locale }: { locale: Locale }) {
           "Gallery" on the home page. */}
       <Header current="/#gallery" sticky switchHref={localePath(otherLocale(locale), "/")} />
       <main>
-        <Hero locale={locale} />
+        <Hero locale={locale} wall={heroWall(heroImages)} />
         <Ticker locale={locale} />
         <About locale={locale} />
         <Gallery categories={gallery.categories} items={gallery.items} />

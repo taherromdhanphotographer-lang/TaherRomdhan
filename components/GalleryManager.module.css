@@ -257,3 +257,31 @@
     transition: none;
   }
 }
+
+/* ---- The hero tab: a photograph to pick, outlined once it is chosen ---- */
+
+.choice {
+  position: relative;
+  width: 84px;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background: var(--ivory);
+  cursor: pointer;
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--sand-deep);
+  outline-offset: 2px;
+}
+
+.choice:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
