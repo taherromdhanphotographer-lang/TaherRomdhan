@@ -9,7 +9,9 @@ import { AwsClient, AwsV4Signer } from "aws4fetch";
  */
 
 function config() {
-  const { R2_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket } = process.env;
+  // A value pasted into a dashboard can carry spaces, a new line or quotes, and the address made from it would not be one.
+  const read = (name: string) => process.env[name]?.trim().replace(/^["']+|["']+$/g, "").trim();
+  const [account, accessKeyId, secretAccessKey, bucket] = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].map(read);
   if (!account || !accessKeyId || !secretAccessKey || !bucket) return null;
   return { accessKeyId, secretAccessKey, base: `https://${account}.r2.cloudflarestorage.com/${bucket}` };
 }

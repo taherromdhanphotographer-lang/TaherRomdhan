@@ -27,7 +27,7 @@ export const WORK_LIMITS = { photos: 2000, films: 50, filmBytes: 60 * GB };
 /** One collaboration. */
 export const COLLAB_LIMITS = { photos: 50, films: 3 };
 
-const MAX_PHOTO_BYTES = 25 * MB;
+const MAX_PHOTO_BYTES = 50 * MB;
 const MAX_COLLAB_FILM_BYTES = 30 * GB;
 
 /** The biggest single file of each kind, in bytes. A client's film can be as big as all the films of a work together. */

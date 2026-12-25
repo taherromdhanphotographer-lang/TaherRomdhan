@@ -555,7 +555,7 @@ function WorkEditor({ client, work, uploads, onClose }: { client: ClientWithWork
             ))}
           </ol>
         )}
-        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={(files) => send(files, "image")} />
+        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 50 MB each. You can also drop them here." onFiles={(files) => send(files, "image")} />
         <Transfers transfers={transfers.filter((transfer) => transfer.kind === "image")} onDismiss={(key) => change(key, null)} />
       </fieldset>
 
