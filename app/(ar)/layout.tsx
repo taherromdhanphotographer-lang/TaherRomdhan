@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { Amiri, Aref_Ruqaa, Cairo } from "next/font/google";
+import { SITE } from "@/lib/content";
 import { DIRECTION, LANG_TAG } from "@/lib/i18n/config";
 import "../globals.css";
 
@@ -31,6 +33,8 @@ const name = Aref_Ruqaa({
   variable: "--font-name",
   display: "swap",
 });
+
+export const metadata: Metadata = { metadataBase: new URL(SITE.url), applicationName: SITE.name, openGraph: { type: "website", siteName: SITE.name, images: ["/og.jpg"] } };
 
 export default function ArabicRootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -135,9 +135,9 @@ export function zipStream(entries: ZipEntry[]): ReadableStream<Uint8Array> {
 }
 
 /** Splits a long list into lists that each fit one zip, keeping the order. */
-export function zipParts(entries: ZipEntry[]): ZipEntry[][] {
-  const parts: ZipEntry[][] = [];
-  let current: ZipEntry[] = [];
+export function zipParts<T extends ZipEntry>(entries: T[]): T[][] {
+  const parts: T[][] = [];
+  let current: T[] = [];
   let length = zipLength([]);
   for (const entry of entries) {
     const extra = zipLength([entry]) - zipLength([]);

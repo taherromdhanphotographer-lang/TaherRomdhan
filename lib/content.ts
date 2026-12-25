@@ -83,6 +83,8 @@ const PHOTOGRAPHER: Required<PhotoSlot> = {
 export const SITE = {
   name: "Taher Romdhan",
   studio: "Taher Romdhan",
+  /** Where the site lives: search engines and link previews need whole addresses. */
+  url: "https://taherromdhan.com",
 };
 
 /**

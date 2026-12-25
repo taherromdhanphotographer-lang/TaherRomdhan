@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Norican, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
+import { SITE } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
 import "../globals.css";
 
@@ -46,7 +47,13 @@ const mono = Spline_Sans_Mono({
 
 const { title, description } = getDictionary("en").meta.home;
 
-export const metadata: Metadata = { title, description };
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
+  title,
+  description,
+  applicationName: SITE.name,
+  openGraph: { type: "website", siteName: SITE.name, images: ["/og.jpg"] },
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

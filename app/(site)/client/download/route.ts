@@ -3,7 +3,7 @@ import { SITE } from "@/lib/content";
 import { getClientRecord } from "@/lib/store/clients";
 import { sizesByKey } from "@/lib/store/files";
 import { worksOfClient } from "@/lib/store/works";
-import { readObject, storageReady } from "@/lib/r2";
+import { readObject, signedUrl, storageReady } from "@/lib/r2";
 import { formatBytes } from "@/lib/upload-types";
 import { fileSafe, workMedia } from "@/lib/work-media";
 import { zipLength, zipParts, zipStream, type ZipEntry } from "@/lib/zip";
@@ -43,20 +43,23 @@ export async function GET(request: Request) {
   const uploaded = await sizesByKey(chosen.filter((item) => item.src.startsWith("/media/")).map((item) => item.src.slice("/media/".length)));
 
   const names = new Set<string>();
-  const entries: ZipEntry[] = [];
+  const entries: (ZipEntry & { url?: () => Promise<string> })[] = [];
   for (const item of chosen) {
     let size: number | undefined;
     let open: ZipEntry["open"];
+    let address: () => Promise<string>;
     if (item.src.startsWith("/media/")) {
       const key = item.src.slice("/media/".length);
       size = uploaded.get(key);
       open = () => readObject(key);
+      address = () => signedUrl("GET", key);
     } else {
       // A photograph of the site's library is one of its static files.
-      const address = new URL(item.src, url.origin);
-      const found = await fetch(address, { method: "HEAD" });
+      const file = new URL(item.src, url.origin);
+      const found = await fetch(file, { method: "HEAD" });
       size = found.ok ? Number(found.headers.get("content-length")) || undefined : undefined;
-      open = async () => (await fetch(address)).body;
+      open = async () => (await fetch(file)).body;
+      address = async () => file.toString();
     }
     // A file that is gone is left out rather than failing the whole download.
     if (size === undefined) continue;
@@ -64,7 +67,7 @@ export async function GET(request: Request) {
     let name = item.folder + item.fileName;
     for (let n = 2; names.has(name.toLowerCase()); n++) name = `${item.folder}${item.fileName.replace(/(\.[^.]*)?$/, ` (${n})$1`)}`;
     names.add(name.toLowerCase());
-    entries.push({ name, open, size });
+    entries.push({ name, open, size, url: address });
   }
 
   if (entries.length === 0) return plain(404, "There are no photographs to download.");
@@ -85,6 +88,13 @@ export async function GET(request: Request) {
 
   const zipName = `${SITE.name} - ${fileSafe(category ?? "All photos")}${parts.length > 1 ? ` (${asked} of ${parts.length})` : ""}.zip`;
   const ascii = zipName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  // On Cloudflare the zip is put together by the Worker's own entry (worker.js), which asks for the list only: a response
+  // that goes through the Next.js adapter is held in memory as fast as it is read, and a large zip runs the Worker out of it.
+  if (request.headers.get("x-zip-list") === "1") {
+    const files = await Promise.all(part.map(async (entry) => ({ name: entry.name, size: entry.size, url: await entry.url!() })));
+    return Response.json({ fileName: zipName, ascii, files }, { headers: { "Content-Type": "application/vnd.zip-list+json", "Cache-Control": "private, no-store" } });
+  }
+
   return new Response(zipStream(part), {
     headers: {
       "Content-Type": "application/zip",

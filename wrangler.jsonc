@@ -2,7 +2,8 @@
 	// Cloudflare Workers config for the site, built with OpenNext (`npm run deploy`).
 	// See https://opennext.js.org/cloudflare and https://developers.cloudflare.com/workers/wrangler/configuration/
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"main": ".open-next/worker.js",
+	// The built site, with the client's zip download streamed by worker.js itself (see there for why).
+	"main": "worker.js",
 	"name": "taherromdhan",
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
