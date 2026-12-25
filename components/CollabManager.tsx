@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from "react";
@@ -14,7 +14,7 @@ import {
 import { PHOTO_LIBRARY, type Collaboration } from "@/lib/content";
 import type { UploadRecord } from "@/lib/dashboard";
 import { moveWithin } from "@/lib/gallery-model";
-import { formatBytes, type UploadKind } from "@/lib/upload-types";
+import { COLLAB_LIMITS, formatBytes, type UploadKind } from "@/lib/upload-types";
 import DashDialog from "./DashDialog";
 import Pager from "./Pager";
 import styles from "./Dash.module.css";
@@ -22,7 +22,7 @@ import local from "./CollabManager.module.css";
 import chosen from "./GalleryManager.module.css";
 import picker from "./WorksManager.module.css";
 import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
-import { checkFile, coverFilm, uploadFile } from "./uploadFile";
+import { checkFile, coverFilm, inOrder, uploadFile } from "./uploadFile";
 
 type Editing = Collaboration | "new" | null;
 
@@ -35,8 +35,7 @@ type Props = {
 };
 
 /** The most a collaboration can show (the server holds the same limits). */
-const MAX_PHOTOS = 12;
-const MAX_FILMS = 4;
+const { photos: MAX_PHOTOS, films: MAX_FILMS } = COLLAB_LIMITS;
 
 /** How many collaborations a page of the list holds. */
 const PAGE_SIZE = 6;
@@ -327,42 +326,55 @@ function CollabForm({
   const change = (key: string, update: Partial<Transfer> | null) =>
     setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
 
-  /** Sends the files one after the other. Each one that arrives is added to this collaboration, until it is full. */
+  /** Sends the files, a few photographs at a time. Each one that arrives is added to this collaboration, until it is full. */
   const send = async (files: File[], kind: UploadKind) => {
     const limit = kind === "image" ? MAX_PHOTOS : MAX_FILMS;
-    let room = limit - (kind === "image" ? photos.length : films.length);
+    const room = limit - (kind === "image" ? photos.length : films.length);
     setNote("");
+    const accepted: File[] = [];
     for (const file of files) {
-      const key = crypto.randomUUID();
-      const problem = checkFile(file, kind);
+      const problem = checkFile(file, kind, "site");
       if (problem) {
-        setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0, error: problem }]);
+        setTransfers((current) => [...current, { key: crypto.randomUUID(), kind, name: file.name, progress: 0, error: problem }]);
         continue;
       }
       // Stop before sending a file there is no room for, rather than upload it and leave it unused.
-      if (room <= 0) {
+      if (accepted.length >= room) {
         setNote(`A collaboration can show ${limit} ${kind === "image" ? "photographs" : "films"} at most. Take one out to add another.`);
         break;
       }
-      setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
-      try {
-        let upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
-        room -= 1;
-        // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), visitors see its first moments instead.
-        if (kind === "video") {
-          const poster = await coverFilm(file, upload.id);
-          if (poster) upload = { ...upload, poster };
-        }
-        setUploadedHere((current) => [upload, ...current]);
-        if (kind === "image") setPhotos((current) => (current.length >= MAX_PHOTOS ? current : [...current, upload.src]));
-        else setFilms((current) => (current.length >= MAX_FILMS ? current : [...current, upload.src]));
-        change(key, null);
-        // Brings the page's own list up to date, so the file's name is still known next time this form is opened.
-        router.refresh();
-      } catch (error) {
-        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
-      }
+      accepted.push(file);
     }
+
+    await inOrder(
+      accepted,
+      kind === "image" ? 3 : 1,
+      async (file) => {
+        const key = crypto.randomUUID();
+        setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
+        try {
+          let upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
+          // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), visitors see its first moments instead.
+          if (kind === "video") {
+            const poster = await coverFilm(file, upload.id);
+            if (poster) upload = { ...upload, poster };
+          }
+          change(key, null);
+          return upload;
+        } catch (error) {
+          change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+          return null;
+        }
+      },
+      (upload) => {
+        setUploadedHere((current) => [upload, ...current]);
+        const add = (current: string[]) => (current.includes(upload.src) || current.length >= limit ? current : [...current, upload.src]);
+        if (kind === "image") setPhotos(add);
+        else setFilms(add);
+      },
+    );
+    // Brings the page's own list up to date, so the files' names are still known next time this form is opened.
+    router.refresh();
   };
 
   return (
@@ -523,7 +535,7 @@ function CollabForm({
             })}
           </ol>
         )}
-        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 500 MB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
+        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 30 GB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
         <Transfers transfers={transfers.filter((transfer) => transfer.kind === "video")} onDismiss={(key) => change(key, null)} />
       </fieldset>
 

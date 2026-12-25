@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { deleteWorkAction, saveWorkAction, type FormResult } from "@/app/(site)/admin/actions";
@@ -10,7 +10,7 @@ import type { ClientWithWorks } from "@/lib/dal";
 import { STAGES, WORK_CATEGORIES, formatDate, initials, mediaCount, type StageId, type UploadRecord, type WorkRecord } from "@/lib/dashboard";
 import { moveWithin } from "@/lib/gallery-model";
 import { fold, matchesTerms, searchTerms } from "@/lib/search";
-import { formatBytes, type UploadKind } from "@/lib/upload-types";
+import { WORK_LIMITS, formatBytes, type UploadKind } from "@/lib/upload-types";
 import DashDialog from "./DashDialog";
 import DashSearch from "./DashSearch";
 import Pager from "./Pager";
@@ -19,11 +19,10 @@ import local from "./WorksManager.module.css";
 import chosen from "./GalleryManager.module.css";
 import films from "./CollabManager.module.css";
 import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
-import { checkFile, coverFilm, uploadFile } from "./uploadFile";
+import { checkFile, coverFilm, inOrder, uploadFile } from "./uploadFile";
 
 /** The same limits as the server (see saveWorkAction), so the form stops where the server would refuse. */
-const MAX_PHOTOS = 40;
-const MAX_FILMS = 20;
+const { photos: MAX_PHOTOS, films: MAX_FILMS, filmBytes: MAX_FILM_BYTES } = WORK_LIMITS;
 /** Clients shown on one page of the list. */
 const PAGE_SIZE = 8;
 
@@ -344,41 +343,67 @@ function WorkEditor({ client, work, uploads, onClose }: { client: ClientWithWork
   const change = (key: string, update: Partial<Transfer> | null) =>
     setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
 
-  /** Sends the files one after the other. Each one that arrives is added to this work, until it is full. */
+  /** Sends the files, a few photographs at a time. Each one that arrives is added to this work, until it is full. */
   const send = async (files: File[], kind: UploadKind) => {
     const limit = kind === "image" ? MAX_PHOTOS : MAX_FILMS;
     let room = limit - (kind === "image" ? photos.length : reels.length);
+    // All the films of a work share one allowance.
+    let bytes = reels.reduce((total, src) => total + (fileOf.get(src)?.size ?? 0), 0);
     setNotice("");
+    const accepted: File[] = [];
     for (const file of files) {
-      const key = crypto.randomUUID();
-      const problem = checkFile(file, kind);
+      let problem = checkFile(file, kind, { client: client.id });
+      if (!problem && kind === "video" && bytes + file.size > MAX_FILM_BYTES) problem = `The films of a work can take ${formatBytes(MAX_FILM_BYTES)} in all. There is not room for this one.`;
       if (problem) {
-        setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0, error: problem }]);
+        const error = problem;
+        setTransfers((current) => [...current, { key: crypto.randomUUID(), kind, name: file.name, progress: 0, error }]);
         continue;
       }
       // Stop before sending a file there is no room for, rather than upload it and leave it unused.
-      if (room <= 0) {
+      if (accepted.length >= room) {
         setNotice(`A work can hold ${limit} ${kind === "image" ? "photographs" : "films"} at most. Take one out to add another.`);
         break;
       }
-      setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
-      try {
-        let upload = await uploadFile(file, (progress) => change(key, { progress }), { client: client.id });
-        room -= 1;
-        // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), it shows its first moments instead.
-        if (kind === "video") {
-          const poster = await coverFilm(file, upload.id);
-          if (poster) upload = { ...upload, poster };
-        }
-        setUploadedHere((current) => [upload, ...current]);
-        if (kind === "image") setPhotos((current) => (current.length >= MAX_PHOTOS ? current : [...current, upload.src]));
-        else setReels((current) => (current.length >= MAX_FILMS ? current : [...current, upload.src]));
-        change(key, null);
-      } catch (error) {
-        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
-      }
+      accepted.push(file);
+      if (kind === "video") bytes += file.size;
     }
+
+    await inOrder(
+      accepted,
+      kind === "image" ? 3 : 1,
+      async (file) => {
+        const key = crypto.randomUUID();
+        setTransfers((current) => [...current, { key, kind, name: file.name, progress: 0 }]);
+        try {
+          let upload = await uploadFile(file, (progress) => change(key, { progress }), { client: client.id });
+          // A film also gets its cover: a still taken from it, kept with it. Without one (the browser cannot read this film), it shows its first moments instead.
+          if (kind === "video") {
+            const poster = await coverFilm(file, upload.id);
+            if (poster) upload = { ...upload, poster };
+          }
+          change(key, null);
+          return upload;
+        } catch (error) {
+          change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+          return null;
+        }
+      },
+      (upload) => {
+        setUploadedHere((current) => [upload, ...current]);
+        const add = (current: string[]) => (current.includes(upload.src) || current.length >= limit ? current : [...current, upload.src]);
+        if (kind === "image") setPhotos(add);
+        else setReels(add);
+      },
+    );
   };
+
+  // Leaving while files are going would stop them: the browser asks first.
+  useEffect(() => {
+    if (!sending) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sending]);
 
   // Sent through a transition rather than `action={…}`: React empties a form after its action runs, which would wipe the
   // fields whenever the server turns the work down. The button that was pressed says what to do (`intent`).
@@ -497,7 +522,7 @@ function WorkEditor({ client, work, uploads, onClose }: { client: ClientWithWork
             })}
           </ol>
         )}
-        <UploadZone kind="video" label="Upload films" hint="From this device. MP4, WebM or MOV, up to 500 MB each. You can also drop them here." onFiles={(files) => send(files, "video")} />
+        <UploadZone kind="video" label="Upload films" hint={`From this device. MP4, WebM or MOV, up to ${formatBytes(MAX_FILM_BYTES)} in all. You can also drop them here.`} onFiles={(files) => send(files, "video")} />
         <Transfers transfers={transfers.filter((transfer) => transfer.kind === "video")} onDismiss={(key) => change(key, null)} />
       </fieldset>
 
@@ -604,7 +629,7 @@ function WorkEditor({ client, work, uploads, onClose }: { client: ClientWithWork
       {confirming && work ? (
         <div className={local.confirm} role="group" aria-label="Delete this work">
           <p className={local.confirmText}>
-            Delete “{work.title}”? It disappears from {firstName}&apos;s area, with its note and its {mediaCount(work) === 1 ? "file" : `${mediaCount(work)} files`}. The files themselves are not touched.
+            Delete “{work.title}”? It disappears from {firstName}&apos;s area, with its note and its {mediaCount(work) === 1 ? "file" : `${mediaCount(work)} files`}. Files you uploaded for it are deleted too.
           </p>
           <div className={styles.btnRow}>
             <button type="button" className={styles.btn} onClick={() => setConfirming(false)} disabled={deleting}>

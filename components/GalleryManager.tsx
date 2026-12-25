@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useEffectEvent, useState } from "react";
 import type { FormResult } from "@/app/(site)/admin/actions";
@@ -29,8 +29,6 @@ import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import order from "./CollabManager.module.css";
 import picker from "./WorksManager.module.css";
-import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
-import { checkFile, uploadFile } from "./uploadFile";
 
 /**
  * The "Selected Photographs" gallery, in three levels: categories (the tabs), the projects in each
@@ -397,12 +395,9 @@ function ProjectForm({
   onClose: () => void;
 }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveGalleryProjectAction, null);
-  // This project's own photographs, in order: the first is the cover. Nothing from any other project is offered here; what is
-  // uploaded in this form goes into this project.
+  // This project's own photographs, in order: the first is the cover. Nothing from any other project is offered here; its
+  // photographs are chosen from the site's library.
   const [photos, setPhotos] = useState<string[]>(project?.images.map((image) => image.src) ?? []);
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [note, setNote] = useState("");
-  const sending = transfers.some((transfer) => !transfer.error);
 
   const close = useEffectEvent(onClose);
   useEffect(() => {
@@ -416,41 +411,8 @@ function ProjectForm({
       return next;
     });
 
-  const remove = (src: string) => {
-    setNote("");
-    setPhotos((current) => current.filter((entry) => entry !== src));
-  };
-
-  const change = (key: string, update: Partial<Transfer> | null) =>
-    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
-
-  /** Sends the photographs one after the other. Each one that arrives is added to this project, until it is full. */
-  const send = async (files: File[]) => {
-    let room = MAX_IMAGES - photos.length;
-    setNote("");
-    for (const file of files) {
-      const key = crypto.randomUUID();
-      const problem = checkFile(file, "image");
-      if (problem) {
-        setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0, error: problem }]);
-        continue;
-      }
-      // Stop before sending a photograph there is no room for, rather than upload it and leave it unused.
-      if (room <= 0) {
-        setNote(`A project can show ${MAX_IMAGES} photographs at most. Take one out to add another.`);
-        break;
-      }
-      setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0 }]);
-      try {
-        const upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
-        room -= 1;
-        setPhotos((current) => (current.length >= MAX_IMAGES ? current : [...current, upload.src]));
-        change(key, null);
-      } catch (error) {
-        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
-      }
-    }
-  };
+  const toggle = (src: string) =>
+    setPhotos((current) => (current.includes(src) ? current.filter((entry) => entry !== src) : current.length >= MAX_IMAGES ? current : [...current, src]));
 
   return (
     <form
@@ -517,7 +479,7 @@ function ProjectForm({
                   <button type="button" className={local.mini} disabled={index === 0} onClick={() => shift(index, -1)} aria-label={`Move photograph ${index + 1} earlier`}>
                     <Arrow direction="left" />
                   </button>
-                  <button type="button" className={local.mini} onClick={() => remove(src)} aria-label={`Remove photograph ${index + 1} from this project`}>
+                  <button type="button" className={local.mini} onClick={() => toggle(src)} aria-label={`Remove photograph ${index + 1} from this project`}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                       <path d="M6 6l12 12M18 6 6 18" />
                     </svg>
@@ -536,13 +498,22 @@ function ProjectForm({
             ))}
           </ol>
         ) : (
-          <p className={picker.fieldHint}>No photographs yet. Upload the first one: it becomes the cover.</p>
+          <p className={picker.fieldHint}>No photographs yet. Choose the first one below: it becomes the cover.</p>
         )}
-        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={send} />
-        <Transfers transfers={transfers} onDismiss={(key) => change(key, null)} />
+        <p className={picker.fieldHint}>Choose from the site&apos;s photographs:</p>
+        <ul className={local.chosen}>
+          {PHOTO_LIBRARY.map((photo) => {
+            const on = photos.includes(photo.src);
+            return (
+              <li key={photo.src} className={local.chosenItem}>
+                <button type="button" className={local.choice} aria-pressed={on} disabled={!on && photos.length >= MAX_IMAGES} onClick={() => toggle(photo.src)} aria-label={photo.alt}>
+                  <Image src={photo.src} alt="" fill sizes="84px" style={{ objectFit: "cover", objectPosition: "50% 35%" }} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </fieldset>
-
-      <UploadNote text={note} />
 
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>
@@ -554,8 +525,8 @@ function ProjectForm({
         <button type="button" className={styles.btn} onClick={onClose}>
           Cancel
         </button>
-        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending || sending}>
-          {pending ? "Saving…" : sending ? "Uploading…" : project ? "Save changes" : "Add project"}
+        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending}>
+          {pending ? "Saving…" : project ? "Save changes" : "Add project"}
         </button>
       </div>
     </form>

@@ -2,7 +2,7 @@
 
 The studio's data: clients and their works, the files (photographs and films), the public site's collaborations and
 gallery, reservations, collaboration requests and the schedule. Today it is a JSON file (`.data/db.json`, `lib/db.ts`);
-these migrations are what replaces it. The files themselves go to Cloudflare R2 (a later step): the database only knows
+these migrations are what replaces it. The files themselves go to a private Cloudflare R2 bucket (lib/uploads.ts): the database only knows
 where each one is.
 
 ## Create the project
@@ -43,7 +43,7 @@ check that broke: send it to me. It is safe on a database that already has data.
 A file's bytes are never in the database. `files.storage` says where they are:
 
 - `private`: a Cloudflare R2 bucket that is never public: a client's own work (`owner_client_id` says whose).
-- `public`: an R2 bucket on the site's domain: the collaborations and gallery.
+- `public`: the same bucket, under `public/`: the collaborations (served through `/media`).
 - `static`: the site's own library in `/public` (`key` is the path, like `/photos/x.jpg`). The demo works use these.
 
 An upload is two calls: `reserve_file` (checks the client's quota, records the file as `pending`), then, once the server

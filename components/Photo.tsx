@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "./MediaImage";
 
 type PhotoProps = {
   src?: string;
@@ -16,6 +16,7 @@ export default function Photo({ src, alt, sizes, priority }: PhotoProps) {
   return (
     <Image
       src={src}
+      variant="preview"
       alt={alt}
       fill
       quality={90}

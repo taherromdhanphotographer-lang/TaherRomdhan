@@ -10,7 +10,7 @@ import { poseById } from "@/lib/poses";
 import { isValidAddress, isValidPhone } from "@/lib/booking";
 import { generateAccessCode, hashSecret, normalizeCode } from "@/lib/secrets";
 import { createClientRecord, deleteClientRecord, setClientCode } from "@/lib/store/clients";
-import { sourceIds } from "@/lib/store/files";
+import { sourceIds, totalBytes } from "@/lib/store/files";
 import { addReservation, setReservationDone as markReservationDone, updateReservationStatus } from "@/lib/store/reservations";
 import {
   MAX_COLLAB_CATEGORIES,
@@ -25,6 +25,7 @@ import {
 } from "@/lib/store/site";
 import { deleteWork, saveWork } from "@/lib/store/works";
 import { purgeStorage } from "@/lib/uploads";
+import { COLLAB_LIMITS, WORK_LIMITS, formatBytes } from "@/lib/upload-types";
 
 /**
  * Everything the studio can change. Each action starts by checking that the caller is signed in as
@@ -40,8 +41,6 @@ export type FormResult =
 const PHOTO_SRC = new Set<string>(PHOTO_LIBRARY.map((photo) => photo.src));
 const VIDEO_SRC = new Set<string>(VIDEO_LIBRARY.map((video) => video.src));
 const NO_LIBRARY: ReadonlySet<string> = new Set();
-const MAX_PHOTOS = 40;
-const MAX_VIDEOS = 20;
 
 const field = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
 const refresh = () => revalidatePath("/admin", "layout");
@@ -147,8 +146,8 @@ export async function saveWorkAction(_previous: FormResult, formData: FormData):
   if (!stage) return { ok: false, error: "Choose a stage." };
   if (!parseISO(shotOn)) return { ok: false, error: "Enter the date of the session." };
   if (note.length > 1500) return { ok: false, error: "The note is too long (1,500 characters at most)." };
-  if (photos.length > MAX_PHOTOS) return { ok: false, error: `A work can hold ${MAX_PHOTOS} photographs at most.` };
-  if (videos.length > MAX_VIDEOS) return { ok: false, error: `A work can hold ${MAX_VIDEOS} films at most.` };
+  if (photos.length > WORK_LIMITS.photos) return { ok: false, error: `A work can hold ${WORK_LIMITS.photos} photographs at most.` };
+  if (videos.length > WORK_LIMITS.films) return { ok: false, error: `A work can hold ${WORK_LIMITS.films} films at most.` };
   if (stage === "delivered" && photos.length + videos.length === 0) {
     return { ok: false, error: "Add at least one photograph or film: a work that is done cannot be empty." };
   }
@@ -159,6 +158,8 @@ export async function saveWorkAction(_previous: FormResult, formData: FormData):
   if (!photoIds) return { ok: false, error: "One of the photographs is not available. Upload it again." };
   const filmIds = await sourceIds(videos, "video", VIDEO_SRC);
   if (!filmIds) return { ok: false, error: "One of the films is not available. Upload it again." };
+
+  if ((await totalBytes(filmIds)) > WORK_LIMITS.filmBytes) return { ok: false, error: `The films of a work can take ${formatBytes(WORK_LIMITS.filmBytes)} in all. Take one out.` };
 
   const outcome = await saveWork({ id: id || null, clientId, title, category, shotOn, stage, note, photos: photoIds, films: filmIds });
   if (!outcome.ok) {
@@ -192,8 +193,7 @@ export async function deleteWorkAction(formData: FormData) {
 /* ------------------------------------------------------- Collaborations */
 
 const PHOTO_BY_SRC = new Map(PHOTO_LIBRARY.map((photo) => [photo.src, photo]));
-const MAX_COLLAB_PHOTOS = 12;
-const MAX_COLLAB_VIDEOS = 4;
+const { photos: MAX_COLLAB_PHOTOS, films: MAX_COLLAB_VIDEOS } = COLLAB_LIMITS;
 
 /** "Jardin de Soie" becomes "jardin-de-soie". */
 const slugify = (value: string) =>

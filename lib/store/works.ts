@@ -16,10 +16,40 @@ type WorkRow = {
   note: string;
   delivered_on: string | null;
   created_at: string;
-  work_files: { position: number; file: FileRow | null }[];
+  work_files: Entry[];
 };
 
-const COLUMNS = `id, client_id, title, category, shot_on, stage, note, delivered_on, created_at, work_files(position, file:files(${FILE_COLUMNS}))`;
+type Entry = { work_id: string; position: number; file: FileRow | null };
+
+const COLUMNS = `id, client_id, title, category, shot_on, stage, note, delivered_on, created_at`;
+
+/**
+ * Puts its files into each work. They are read on their own, a page at a time: the database answers with 1,000 rows at most,
+ * and one work can hold more than that.
+ */
+async function withFiles(found: Omit<WorkRow, "work_files">[]): Promise<WorkRow[]> {
+  const works = new Map<string, WorkRow>(found.map((work) => [work.id, { ...work, work_files: [] }]));
+  const ids = [...works.keys()];
+  for (let start = 0; start < ids.length; start += 100) {
+    for (let from = 0; ; ) {
+      const page = rows<Entry>(
+        "read the files of works",
+        await db()
+          .from("work_files")
+          .select(`work_id, position, file:files(${FILE_COLUMNS})`)
+          .in("work_id", ids.slice(start, start + 100))
+          .order("work_id")
+          .order("position")
+          .range(from, from + 999),
+      );
+      if (page.length === 0) break;
+      for (const entry of page) works.get(entry.work_id)?.work_files.push(entry);
+      from += page.length;
+      if (page.length < 1000) break;
+    }
+  }
+  return [...works.values()];
+}
 
 function toRecord(row: WorkRow): WorkRecord {
   // Photographs and films share one numbering (the photographs first), so the order of each is its position's.
@@ -43,19 +73,20 @@ function toRecord(row: WorkRow): WorkRecord {
 export async function worksOfClient(clientId: string): Promise<WorkRecord[]> {
   if (!isUuid(clientId)) return [];
   const found = rows<WorkRow>("read a client's works", await db().from("works").select(COLUMNS).eq("client_id", clientId).order("shot_on", { ascending: false }).order("created_at", { ascending: false }));
-  return found.map(toRecord);
+  return (await withFiles(found)).map(toRecord);
 }
 
 /** One work of one client, or null: someone else's work is not found, as if it did not exist. */
 export async function workOfClient(clientId: string, id: string): Promise<WorkRecord | null> {
   if (!isUuid(clientId) || !isUuid(id)) return null;
   const found = rows<WorkRow>("read a work", await db().from("works").select(COLUMNS).eq("id", id).eq("client_id", clientId).limit(1));
-  return found[0] ? toRecord(found[0]) : null;
+  return found[0] ? toRecord((await withFiles(found))[0]) : null;
 }
 
 /** Every work of every client, and the files the studio uploaded into them (their names, sizes and film covers). */
 export async function allWorks(): Promise<{ works: WorkRecord[]; uploads: UploadRecord[] }> {
-  const found = rows<WorkRow>("read the works", await db().from("works").select(COLUMNS).order("shot_on", { ascending: false }).order("created_at", { ascending: false }));
+  const listed = rows<WorkRow>("read the works", await db().from("works").select(COLUMNS).order("shot_on", { ascending: false }).order("created_at", { ascending: false }));
+  const found = await withFiles(listed);
   return { works: found.map(toRecord), uploads: uploadsAmong(found.flatMap((row) => row.work_files.map((entry) => entry.file))) };
 }
 

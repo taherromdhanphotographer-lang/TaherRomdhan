@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import { useEffect, useState, type CSSProperties } from "react";
 import styles from "./PhotoDrift.module.css";
 

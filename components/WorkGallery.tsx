@@ -1,8 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { MediaItem } from "@/lib/dashboard";
+import { downloadHref } from "@/lib/media-keys";
 import styles from "./WorkGallery.module.css";
 
 type Kind = MediaItem["kind"];
@@ -106,7 +107,7 @@ export default function WorkGallery({ items }: { items: MediaItem[] }) {
               </button>
               <a
                 className={`mono ${styles.download}`}
-                href={item.src}
+                href={downloadHref(item.src, item.fileName)}
                 download
                 data-saved={saved === item.src ? "" : undefined}
                 aria-label={`Download ${kind} ${position + 1}`}
@@ -164,6 +165,7 @@ export default function WorkGallery({ items }: { items: MediaItem[] }) {
                 <Image
                   key={current.src}
                   src={current.src}
+                  variant="preview"
                   alt={current.label}
                   fill
                   sizes="(max-width: 1100px) 100vw, 1100px"
@@ -189,7 +191,7 @@ export default function WorkGallery({ items }: { items: MediaItem[] }) {
                 <button type="button" className={styles.round} onClick={() => step(1)} aria-label="Next">
                   <ArrowIcon direction="right" />
                 </button>
-                <a className={`mono ${styles.save}`} href={current.src} download data-saved={saved === current.src ? "" : undefined} onClick={() => markSaved(current.src)}>
+                <a className={`mono ${styles.save}`} href={downloadHref(current.src, current.fileName)} download data-saved={saved === current.src ? "" : undefined} onClick={() => markSaved(current.src)}>
                   {saved === current.src ? <CheckIcon size={16} /> : <DownloadIcon size={16} />}
                   {saved === current.src ? "Saving…" : "Download"}
                 </a>

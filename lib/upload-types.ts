@@ -1,11 +1,11 @@
 /**
- * What the studio can upload, and how big a file can be. No server code in here, so the upload form in the browser and the
- * server (lib/uploads.ts) apply the same rules: the form tells the studio at once, and the server does not trust it.
+ * What the studio can upload, and how big and how many. No server code in here, so the upload forms in the browser and the
+ * server apply the same rules: the form tells the studio at once, and the server does not trust it.
  */
 
 export type UploadKind = "image" | "video";
 
-/** Whose a file is: one client's own work (the studio uploads it for them), or the public site's (collaborations and gallery). */
+/** Whose a file is: one client's own work (the studio uploads it for them), or a collaboration on the public site ("site"). */
 export type UploadScope = { client: string } | "site";
 
 /** The type the browser reports for a file, the extension it is kept under, and what it is. */
@@ -19,8 +19,23 @@ export const UPLOAD_TYPES: Record<string, { ext: string; kind: UploadKind }> = {
   "video/quicktime": { ext: "mov", kind: "video" },
 };
 
-/** The biggest file of each kind, in bytes. */
-export const MAX_BYTES: Record<UploadKind, number> = { image: 25 * 1024 * 1024, video: 500 * 1024 * 1024 };
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+/** One client work: its photographs, its films, and how much all its films may take together. */
+export const WORK_LIMITS = { photos: 2000, films: 50, filmBytes: 60 * GB };
+/** One collaboration. */
+export const COLLAB_LIMITS = { photos: 50, films: 3 };
+
+const MAX_PHOTO_BYTES = 25 * MB;
+const MAX_COLLAB_FILM_BYTES = 30 * GB;
+
+/** The biggest single file of each kind, in bytes. A client's film can be as big as all the films of a work together. */
+export const maxBytes = (kind: UploadKind, scope: UploadScope): number =>
+  kind === "image" ? MAX_PHOTO_BYTES : scope === "site" ? MAX_COLLAB_FILM_BYTES : WORK_LIMITS.filmBytes;
+
+/** Originals are sent in pieces of this size (every piece but the last must be the same size). */
+export const PART_BYTES = 50 * MB;
 
 /** What the file picker should offer (the `accept` of a file input). */
 export const ACCEPT: Record<UploadKind, string> = {

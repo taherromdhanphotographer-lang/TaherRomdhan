@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { signOutAction } from "@/app/(site)/login/actions";
 import { formatMonth } from "@/lib/availability";
@@ -238,7 +238,7 @@ export default function ClientStage({ brand, firstName, items }: Props) {
               </h1>
               <span className={`mono ${styles.count}`}>{photos.length}</span>
               {/* Every photograph, in a zip with a folder for each category. */}
-              <a className={`${styles.moreInfo} ${styles.photosAll}`} href="/client/download" download>
+              <a className={`${styles.moreInfo} ${styles.photosAll}`} href="/client/download">
                 <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={18} />
                 Download all
               </a>
@@ -268,7 +268,7 @@ export default function ClientStage({ brand, firstName, items }: Props) {
                     </h2>
                     <span className={`mono ${styles.count}`}>{group.photos.length}</span>
                     {groups.length > 1 && (
-                      <a className={styles.groupSave} href={`/client/download?category=${encodeURIComponent(group.category)}`} download>
+                      <a className={styles.groupSave} href={`/client/download?category=${encodeURIComponent(group.category)}`}>
                         <Icon path="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" size={16} />
                         Download {group.category}
                       </a>
@@ -409,7 +409,7 @@ function PhotoViewer({ photos, index, onChange, onClose }: PhotoViewerProps) {
     <dialog ref={dialog} className={styles.viewer} aria-label="Photo viewer" onClose={onClose} onKeyDown={onKeyDown}>
       {photo && index !== null && (
         <div className={styles.viewerFrame}>
-          <Image key={photo.src} src={photo.src} alt={photo.label} fill sizes="100vw" quality={90} className={styles.viewerImage} style={{ objectFit: "contain" }} />
+          <Image key={photo.src} variant="preview" src={photo.src} alt={photo.label} fill sizes="100vw" quality={90} className={styles.viewerImage} style={{ objectFit: "contain" }} />
           <div className={styles.viewerTop}>
             <button type="button" className={styles.viewerButton} onClick={onClose} aria-label="Close">
               <Icon path="M6 6l12 12M18 6 6 18" size={24} />

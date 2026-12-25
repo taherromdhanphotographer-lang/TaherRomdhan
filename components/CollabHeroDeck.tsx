@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "./MediaImage";
 import type { Collaboration } from "@/lib/content";
 import styles from "./CollabHeroDeck.module.css";
 
@@ -110,6 +110,7 @@ export default function CollabHeroDeck({ items }: { items: Collaboration[] }) {
             data-parked={index === parked ? "" : undefined}
           >
             <Image
+              variant="preview"
               src={photo.src}
               alt=""
               fill

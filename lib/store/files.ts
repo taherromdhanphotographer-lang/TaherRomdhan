@@ -1,12 +1,13 @@
 import "server-only";
 import type { UploadRecord } from "../dashboard";
+import { UPLOAD_SRC } from "../media-keys";
 import { DatabaseError, db } from "../supabase";
 import { rows } from "./util";
 
 /**
  * The files (photographs and films) as the database knows them, and how the app addresses them. A file's row says where its
  * bytes are (`storage` and `key`); the address the pages use for it is made here, from the row, and nowhere else, so changing
- * where the bytes live (the local disk now, Cloudflare R2 next) changes this file and lib/uploads.ts only.
+ * where the bytes live changes this file, lib/uploads.ts and lib/media-keys.ts only.
  */
 
 export type FileKind = "image" | "video";
@@ -55,9 +56,6 @@ export function uploadsAmong(files: readonly (FileRow | null | undefined)[]): Up
   return [...seen.values()];
 }
 
-/** "/media/<id>.<ext>": the address of an upload. Its id is the file's. */
-const UPLOAD_SRC = /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(?:jpg|png|webp|avif|mp4|webm|mov)$/;
-
 const staticName = (src: string) => {
   const last = src.slice(src.lastIndexOf("/") + 1);
   try {
@@ -100,4 +98,20 @@ export async function sourceIds(srcs: readonly string[], kind: FileKind, library
     ids.push(id);
   }
   return ids;
+}
+
+/** How many bytes these files take together. */
+export async function totalBytes(ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  return rows<{ size_bytes: number }>("measure files", await db().from("files").select("size_bytes").in("id", [...ids])).reduce((total, file) => total + Number(file.size_bytes), 0);
+}
+
+/** The size of each of these uploads, by its key. Asked in small groups: the keys go in the address of the request. */
+export async function sizesByKey(keys: readonly string[]): Promise<Map<string, number>> {
+  const sizes = new Map<string, number>();
+  for (let start = 0; start < keys.length; start += 80) {
+    const found = rows<{ key: string; size_bytes: number }>("measure files", await db().from("files").select("key, size_bytes").eq("status", "ready").in("key", keys.slice(start, start + 80)));
+    for (const file of found) sizes.set(file.key, Number(file.size_bytes));
+  }
+  return sizes;
 }

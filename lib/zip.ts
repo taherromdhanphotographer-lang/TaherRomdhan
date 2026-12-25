@@ -1,4 +1,4 @@
-import { createReadStream } from "node:fs";
+import { crc32 } from "node:zlib";
 
 /**
  * A zip file written as it is sent, for downloading many photographs at once. Photographs are already compressed, so each is
@@ -11,8 +11,8 @@ import { createReadStream } from "node:fs";
 export type ZipEntry = {
   /** The name inside the zip. A "/" makes a folder: "Weddings/photo.jpg". */
   name: string;
-  /** Where the file is on disk. */
-  path: string;
+  /** Opens the file's bytes, when its turn comes. */
+  open: () => Promise<ReadableStream<Uint8Array> | null>;
   /** Its size in bytes. */
   size: number;
 };
@@ -35,23 +35,6 @@ export function zipLength(entries: ZipEntry[]): number {
 
 /** Whether the list can be a plain zip. */
 export const zipFits = (entries: ZipEntry[]) => entries.length <= 0xffff && zipLength(entries) <= LIMIT;
-
-const TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-/** The running CRC-32 of a file: start from 0xffffffff, feed it the chunks, and finish with `(crc ^ 0xffffffff) >>> 0`. */
-function crcOf(crc: number, chunk: Uint8Array): number {
-  let c = crc;
-  for (let i = 0; i < chunk.length; i++) c = TABLE[(c ^ chunk[i]) & 0xff] ^ (c >>> 8);
-  return c >>> 0;
-}
 
 /** The time and date as a zip stores them (two seconds' resolution, years from 1980). */
 function dosStamp(when: Date) {
@@ -84,17 +67,17 @@ async function* pieces(entries: ZipEntry[]): AsyncGenerator<Uint8Array> {
     yield header;
     yield name;
 
-    let crc = 0xffffffff;
+    let crc = 0;
     let size = 0;
-    for await (const chunk of createReadStream(entry.path, { highWaterMark: 256 * 1024 })) {
-      const bytes = chunk as Buffer;
-      crc = crcOf(crc, bytes);
+    const file = await entry.open();
+    if (!file) throw new Error(`${entry.name} is not there any more.`);
+    for await (const bytes of file as unknown as AsyncIterable<Uint8Array>) {
+      crc = crc32(bytes, crc);
       size += bytes.length;
       yield bytes;
     }
     // The size was announced up front (Content-Length): a file that changed since would make the zip wrong, so fail the download.
     if (size !== entry.size) throw new Error(`${entry.name} changed while it was being sent.`);
-    crc = (crc ^ 0xffffffff) >>> 0;
 
     const descriptor = Buffer.alloc(DESCRIPTOR);
     descriptor.writeUInt32LE(0x08074b50, 0);
@@ -149,4 +132,23 @@ export function zipStream(entries: ZipEntry[]): ReadableStream<Uint8Array> {
       await source.return(undefined);
     },
   });
+}
+
+/** Splits a long list into lists that each fit one zip, keeping the order. */
+export function zipParts(entries: ZipEntry[]): ZipEntry[][] {
+  const parts: ZipEntry[][] = [];
+  let current: ZipEntry[] = [];
+  let length = zipLength([]);
+  for (const entry of entries) {
+    const extra = zipLength([entry]) - zipLength([]);
+    if (current.length > 0 && (length + extra > LIMIT || current.length >= 0xffff)) {
+      parts.push(current);
+      current = [];
+      length = zipLength([]);
+    }
+    current.push(entry);
+    length += extra;
+  }
+  if (current.length > 0) parts.push(current);
+  return parts;
 }

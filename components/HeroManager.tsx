@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "./MediaImage";
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import type { FormResult } from "@/app/(site)/admin/actions";
@@ -11,8 +11,6 @@ import GalleryTabs from "./GalleryTabs";
 import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import picker from "./WorksManager.module.css";
-import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
-import { checkFile, uploadFile } from "./uploadFile";
 
 type Photo = { src: string; alt: string };
 
@@ -20,17 +18,11 @@ type Photo = { src: string; alt: string };
 export default function HeroManager({ selected, available, ready }: { selected: string[]; available: Photo[]; ready: boolean }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveHeroAction, null);
   const [photos, setPhotos] = useState(selected);
-  const [uploaded, setUploaded] = useState<Photo[]>([]);
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [note, setNote] = useState("");
-  const sending = transfers.some((transfer) => !transfer.error);
-
-  const choices = [...uploaded, ...available];
+  const choices = available;
   const full = photos.length >= MAX_HERO_IMAGES;
   const changed = photos.join("\n") !== selected.join("\n");
 
   const toggle = (src: string) => {
-    setNote("");
     setPhotos((current) =>
       current.includes(src) ? current.filter((entry) => entry !== src) : current.length >= MAX_HERO_IMAGES ? current : [...current, src],
     );
@@ -42,36 +34,6 @@ export default function HeroManager({ selected, available, ready }: { selected: 
       moveWithin(next, index, by);
       return next;
     });
-
-  const change = (key: string, update: Partial<Transfer> | null) =>
-    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
-
-  const send = async (files: File[]) => {
-    let room = MAX_HERO_IMAGES - photos.length;
-    setNote("");
-    for (const file of files) {
-      const key = crypto.randomUUID();
-      const problem = checkFile(file, "image");
-      if (problem) {
-        setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0, error: problem }]);
-        continue;
-      }
-      if (room <= 0) {
-        setNote(`The hero can show ${MAX_HERO_IMAGES} photographs at most. Take one out to add another.`);
-        break;
-      }
-      setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0 }]);
-      try {
-        const upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
-        room -= 1;
-        setUploaded((current) => [{ src: upload.src, alt: upload.name }, ...current]);
-        setPhotos((current) => (current.length >= MAX_HERO_IMAGES ? current : [...current, upload.src]));
-        change(key, null);
-      } catch (error) {
-        change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
-      }
-    }
-  };
 
   return (
     <div className={styles.page}>
@@ -157,11 +119,7 @@ export default function HeroManager({ selected, available, ready }: { selected: 
                 );
               })}
             </ul>
-            <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 25 MB each. You can also drop them here." onFiles={send} />
-            <Transfers transfers={transfers} onDismiss={(key) => change(key, null)} />
           </fieldset>
-
-          <UploadNote text={note} />
 
           {result && !result.ok && (
             <p role="alert" className={styles.alert}>
@@ -174,8 +132,8 @@ export default function HeroManager({ selected, available, ready }: { selected: 
             <button type="button" className={styles.btn} onClick={() => setPhotos(selected)} disabled={!changed || pending}>
               Undo changes
             </button>
-            <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!changed || pending || sending}>
-              {pending ? "Saving…" : sending ? "Uploading…" : "Save"}
+            <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!changed || pending}>
+              {pending ? "Saving…" : "Save"}
             </button>
           </div>
         </form>
