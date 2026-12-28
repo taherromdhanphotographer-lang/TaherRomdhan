@@ -176,8 +176,10 @@ begin
     perform pg_temp.ok((r ->> 'ok')::boolean, 'a second booking fits on a day');
     bilel := (r ->> 'id')::uuid;
 
-    r := public.add_reservation('Chaima', 'Sousse', '+216 20 000 002', 'Portrait', '', '{}', '', array[d1, d3]);
+    r := public.add_reservation('Chaima', 'Sousse', '+216 20 000 002', 'Portrait', '', '{}', '', array[d1, d3], 'confirmed');
     perform pg_temp.ok(r ->> 'reason' = 'full' and r -> 'dates' = '["2031-05-01"]'::jsonb, 'a day with two confirmed bookings is full');
+    r := public.add_reservation('Dorra', 'Sousse', '+216 20 000 003', 'Portrait', '', '{}', '', array[d1]);
+    perform pg_temp.ok((r ->> 'ok')::boolean, 'a visitor can still ask for a full day');
 
     r := public.add_reservation('Chaima', 'Sousse', '+216 20 000 002', 'Portrait', '', '{}', '', array[d3]);
     chaima := (r ->> 'id')::uuid;

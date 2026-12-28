@@ -535,3 +535,84 @@
     transform: none;
   }
 }
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .hero {
+  isolation: isolate;
+  background: var(--espresso);
+  border-radius: 0;
+  color: var(--ink);
+}
+
+:global(.theme-espresso) .hero::before {
+  display: none;
+}
+
+/* The name set like the logo: spaced capitals, then the script. */
+:global(.theme-espresso) .title {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+:global(.theme-espresso) .word {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--ink);
+  filter: none;
+  animation: none;
+}
+
+:global(.theme-espresso) .first {
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+:global(.theme-espresso) .second {
+  font-family: var(--font-script), cursive;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 1.15em;
+  color: var(--gold);
+}
+
+:global(.theme-espresso) .lead {
+  color: var(--beige);
+}
+
+:global(.theme-espresso) .button {
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:global(.theme-espresso) .primary,
+:global(.theme-espresso) .secondary {
+  background: none;
+  border: 1px solid rgba(243, 237, 228, 0.75);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+:global(.theme-espresso) .secondary {
+  border-color: rgba(185, 154, 112, 0.6);
+}
+
+:global(.theme-espresso) .primary:hover,
+:global(.theme-espresso) .secondary:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--espresso);
+}
+
+:global(.theme-espresso) .arrow,
+:global(.theme-espresso) .primary:hover .arrow {
+  background: none;
+  color: inherit;
+}
+
+@media (max-width: 720px) {
+  :global(.theme-espresso) .button {
+    font-size: 16px;
+  }
+}

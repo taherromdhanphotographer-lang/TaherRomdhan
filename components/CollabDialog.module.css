@@ -272,13 +272,9 @@
   color: var(--ink);
 }
 
-.name {
-  display: block;
-}
-
-.times {
-  margin-right: 0.04em;
-  font-weight: 500;
+.partner {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
   color: var(--sand-deep);
 }
 

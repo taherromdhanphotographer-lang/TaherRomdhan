@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import styles from "./DashShell.module.css";
 
-export type NavIcon = "requests" | "schedule" | "gallery" | "collaborations" | "clients" | "works" | "home";
+export type NavIcon = "requests" | "schedule" | "gallery" | "collaborations" | "clients" | "works" | "packs" | "home";
 export type NavItem = { label: string; href: string; icon: NavIcon; /** Highlight for every page under this path. */ prefix?: boolean };
 
 const ICONS: Record<NavIcon, ReactNode> = {
@@ -47,6 +47,13 @@ const ICONS: Record<NavIcon, ReactNode> = {
       <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
       <circle cx="9" cy="10" r="1.7" />
       <path d="m4 17.5 4.6-4.4a1.6 1.6 0 0 1 2.2 0l3 2.9 1.9-1.8a1.6 1.6 0 0 1 2.2 0l2.1 2" />
+    </>
+  ),
+  // A wrapped box.
+  packs: (
+    <>
+      <rect x="4" y="9" width="16" height="11" rx="2" />
+      <path d="M3 9h18M12 9v11M12 9C10 4 6 4.5 7 7c.6 1.5 3 2 5 2 2 0 4.4-.5 5-2 1-2.5-3-3-5 2" />
     </>
   ),
   home: (

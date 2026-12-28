@@ -649,7 +649,7 @@ function AddBookingForm({ defaultDate, onClose, onAdded }: { defaultDate: string
           <label htmlFor="booking-phone" className="mono eyebrow">
             Phone
           </label>
-          <input id="booking-phone" name="phone" type="tel" className={styles.control} maxLength={30} required autoComplete="off" />
+          <input id="booking-phone" name="phone" type="tel" className={styles.control} maxLength={30} placeholder="22 345 678" required autoComplete="off" />
         </div>
       </div>
 

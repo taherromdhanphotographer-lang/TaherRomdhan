@@ -73,12 +73,6 @@ export const VIDEO_LIBRARY: readonly VideoSlot[] = [
 /** Every photograph in /public, for the studio dashboard's photo picker. */
 export const PHOTO_LIBRARY: readonly Required<PhotoSlot>[] = PHOTOS;
 
-/** The photographer's own portrait (public/taher.jpg), used in the About section only. */
-const PHOTOGRAPHER: Required<PhotoSlot> = {
-  src: "/taher.jpg",
-  alt: "Portrait of the photographer in a black t-shirt, standing in front of a gold-framed red arch",
-};
-
 /** The studio's name, for the dashboards and the sign-in page (English only). The public pages take theirs, and their title and description, from the dictionaries in lib/i18n. */
 export const SITE = {
   name: "Taher Romdhan",
@@ -104,15 +98,25 @@ export const CONTACT = {
  * hold the words; in another language the path gets that language's prefix (see `localePath`).
  */
 export const NAV_LINKS = [
-  { key: "about", href: "/#about" },
   { key: "gallery", href: "/#gallery" },
+  { key: "packs", href: "/#packs" },
   { key: "collaborations", href: "/collaborations" },
   { key: "feedbacks", href: "/#feedbacks" },
 ] as const;
 
+/** The links of the home page's navigation bar, over the hero. */
+export const HOME_NAV_LINKS = [
+  { key: "home", href: "/" },
+  { key: "portfolio", href: "/#gallery" },
+  { key: "packs", href: "/#packs" },
+  { key: "collaborations", href: "/collaborations" },
+  { key: "reservation", href: "/#reservation" },
+  { key: "contact", href: "/#contact" },
+] as const;
+
 export const FOOTER_LINKS = [
-  { key: "about", href: "/#about" },
   { key: "gallery", href: "/#gallery" },
+  { key: "packs", href: "/#packs" },
   { key: "collaborations", href: "/collaborations" },
   { key: "reservation", href: "/#reservation" },
   { key: "feedbacks", href: "/#feedbacks" },
@@ -126,7 +130,7 @@ export const CLIENT_AREA_HREF = "/login";
 export type SocialName = "instagram" | "facebook" | "youtube" | "x";
 
 /**
- * Small icon links in the hero, next to the phone number: Facebook and Instagram only, each pointing at the
+ * Small icon links in the home navbar and at the foot of the page: Facebook and Instagram only, each pointing at the
  * studio's own profile.
  */
 export const SOCIAL_LINKS: { name: SocialName; label: string; href: string }[] = [
@@ -135,50 +139,13 @@ export const SOCIAL_LINKS: { name: SocialName; label: string; href: string }[] =
 ];
 
 /**
- * Animated photo wall behind the hero: three columns that drift endlessly, the outer two
- * moving up and the middle one moving down.
- *
- * Each tile is a photo slot. Until you set `src` (a path under /public), a tile renders as
- * a soft, palette-toned panel so the motion is visible. `tone` (0-3) picks the panel colour
- * and `ratio` sets the tile's aspect ratio (photos are cropped to fit, so portrait ratios
- * suit portrait shots). Give each column enough tiles to be taller than the hero (4+ tiles)
- * — the list is repeated automatically for a seamless loop, and the drift speed adapts to
- * the column length.
+ * The hero's slideshow until the studio chooses its own photographs (dashboard, Gallery, Home hero), as indexes
+ * into PHOTOS, in the order they are shown.
  */
-export type WallTile = {
-  src?: string;
-  ratio: "2 / 3" | "4 / 5" | "3 / 4" | "1 / 1" | "3 / 2";
-  tone: 0 | 1 | 2 | 3;
-};
-
-/** Photo indexes per column (outer columns drift up, the middle one down). Colour sets are
- *  interleaved so neighbouring tiles rarely match. */
-const WALL_COLUMNS: number[][] = [
-  [0, 10, 8, 16, 3, 13, 18],
-  [12, 2, 15, 5, 9, 14],
-  [4, 11, 7, 17, 6, 1],
-];
-
-const WALL_RATIOS = ["3 / 4", "4 / 5", "2 / 3"] as const;
-
-export const HERO_WALL: WallTile[][] = WALL_COLUMNS.map((column, c) =>
-  column.map((n, r) => ({
-    src: photo(n).src,
-    ratio: WALL_RATIOS[(r + c) % WALL_RATIOS.length],
-    tone: ((r + c) % 4) as WallTile["tone"],
-  })),
-);
+export const HERO_PHOTOS: string[] = [5, 18, 8, 16, 14, 7, 15, 1].map((n) => photo(n).src);
 
 /** How many times the name is repeated in the band under the hero (the four slots of the pill). */
 export const TICKER_REPEAT = 4;
-
-/* ----------------------------------------------------------------- About */
-
-/** The About section's portrait. Its words (the sentence, the badges, the disciplines, the figure) are in lib/i18n. */
-export const ABOUT = {
-  /** Shown in the About section's 3D scene (see components/About.tsx). Its description is `about.portraitAlt` in lib/i18n. */
-  portrait: PHOTOGRAPHER,
-};
 
 /* --------------------------------------------------------------- Gallery */
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Ambient from "./Ambient";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { TESTIMONIALS } from "@/lib/content";
 import { fill } from "@/lib/i18n/format";
@@ -92,6 +93,7 @@ export default function Feedbacks() {
 
   return (
     <section id="feedbacks" className={styles.section} aria-labelledby="feedbacks-title">
+      <Ambient variant="threads" />
       <div className="container">
         <header className={styles.head}>
           <div className={styles.heading}>

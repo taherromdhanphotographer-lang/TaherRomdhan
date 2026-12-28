@@ -189,17 +189,12 @@ export default function CollabDialog({ collab, onClose, onCollaborate }: CollabD
           </div>
 
           <div className={styles.info}>
-            {/* Just what a visitor needs: who made it together, when, and a line about it. */}
+            {/* Just what a visitor needs: the bon, whose it is, when, and a line about it. */}
             <div className={styles.scroll}>
               <h2 id="collab-title" className={styles.names}>
-                <span className={styles.name}>{t.brand.name}</span>
-                <span className={styles.name}>
-                  <span className={styles.times} aria-hidden="true">
-                    ×
-                  </span>
-                  <span className="sr-only">{text.with}</span> {shown.partner}
-                </span>
+                {shown.title}
               </h2>
+              <p className={`mono ${styles.partner}`}>{shown.partner}</p>
 
               <p className={`mono ${styles.date}`}>
                 <span className={styles.dateDot} aria-hidden="true" />

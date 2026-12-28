@@ -1,5 +1,6 @@
 "use client";
 
+import Ambient from "./Ambient";
 import { useState, type CSSProperties } from "react";
 import BookingDialog, { BOOKING_DIALOG_ID } from "./BookingDialog";
 import FlowLines, { CREAM, DEEP, SAND, type FlowLine } from "./FlowLines";
@@ -102,6 +103,7 @@ export default function Reservation() {
 
   return (
     <section id="reservation" className={styles.section}>
+      <Ambient variant="waves" />
       {/* The section's own background, full width and behind everything: two soft washes of light,
           flowing lines and bokeh. (The card has its own, in dark tones, further in.) */}
       <div className={styles.backdrop} aria-hidden="true">

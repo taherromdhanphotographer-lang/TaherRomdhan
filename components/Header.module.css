@@ -304,3 +304,121 @@
     transition: none;
   }
 }
+
+/* ---- The home page's bar: clear over the hero, dark once scrolled ---- */
+
+.header.overlay {
+  --header-top: 0px;
+}
+
+.overlay .bar {
+  width: 100%;
+  padding: 14px clamp(20px, 3vw, 48px);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  color: #f3ede4;
+  transition: background-color 0.3s ease;
+}
+
+.header.overlay .bar {
+  width: 100%;
+}
+
+.overlay[data-scrolled] .bar {
+  background: rgba(23, 17, 15, 0.94);
+  box-shadow: 0 1px 0 rgba(185, 154, 112, 0.25);
+}
+
+.logo {
+  width: clamp(140px, 13vw, 184px);
+  height: auto;
+}
+
+.overlay .link {
+  position: relative;
+  padding-block: 4px;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 17px;
+  letter-spacing: 0.03em;
+  color: #f3ede4;
+}
+
+.overlay .link:hover {
+  color: #b99a70;
+}
+
+.overlay .link[aria-current="page"] {
+  color: #f3ede4;
+  box-shadow: 0 1px 0 currentColor;
+}
+
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(243, 237, 228, 0.65);
+  border-radius: 9999px;
+  color: #f3ede4;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.round svg {
+  width: 15px;
+  height: 15px;
+}
+
+.round:hover,
+.lang:hover {
+  background: #b99a70;
+  border-color: #b99a70;
+  color: #17110f;
+}
+
+.rule {
+  width: 1px;
+  height: 22px;
+  margin-inline: 4px;
+  background: rgba(243, 237, 228, 0.4);
+}
+
+.lang {
+  padding: 0 12px;
+  border: 1px solid rgba(243, 237, 228, 0.65);
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 28px;
+  color: #f3ede4;
+  text-decoration: none;
+}
+
+.overlay .toggleBars,
+.overlay .toggleBars::before {
+  background: #f3ede4;
+}
+
+@media (max-width: 1060px) {
+  .header.overlay {
+    --header-top: 0px;
+  }
+
+  .overlay .nav {
+    inset: 100% 12px auto;
+    background: #30221c;
+    box-shadow: 0 24px 40px -20px rgba(0, 0, 0, 0.6);
+  }
+
+  .overlay .link {
+    padding: 14px 2px;
+    border-bottom: 1px solid rgba(243, 237, 228, 0.14);
+  }
+
+  .overlay .link[aria-current="page"] {
+    color: #b99a70;
+    box-shadow: none;
+  }
+}

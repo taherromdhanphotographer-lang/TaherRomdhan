@@ -14,7 +14,7 @@ import {
   type Picked,
   type PickProblem,
 } from "@/lib/availability";
-import { isValidAddress, isValidPhone } from "@/lib/booking";
+import { isValidAddress, tunisianPhone } from "@/lib/booking";
 import { fill, plural } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/types";
 import { posesOf, poseSrc, type Pose, type PoseGroup } from "@/lib/poses";
@@ -50,21 +50,9 @@ const EMPTY_FIELDS: Fields = { name: "", address: "", phone: "", notes: "" };
 function validate(fields: Fields, messages: Dictionary["booking"]["validation"]): Errors {
   const errors: Errors = {};
   if (!fields.name.trim()) errors.name = messages.name;
-  if (!isValidPhone(fields.phone.trim())) errors.phone = messages.phone;
+  if (!tunisianPhone(fields.phone.trim())) errors.phone = messages.phone;
   if (!isValidAddress(fields.address)) errors.address = messages.address;
   return errors;
-}
-
-/** How many confirmed reservations each day has, from the server; null when it cannot be read. */
-async function fetchBooked(): Promise<Record<string, number> | null> {
-  try {
-    const response = await fetch("/api/availability", { cache: "no-store" });
-    if (!response.ok) return null;
-    const data: { booked?: Record<string, number> } = await response.json();
-    return data.booked ?? {};
-  } catch {
-    return null;
-  }
 }
 
 function Icon({ path, size = 20 }: { path: string; size?: number }) {
@@ -106,9 +94,6 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<PickMode>("days");
   // Why the last click was refused, or why the days had to be chosen again.
   const [notice, setNotice] = useState<string | null>(null);
-  // How many reservations hold each day (each day takes two), as the server counts them now.
-  const [booked, setBooked] = useState<Record<string, number>>({});
-  const [availability, setAvailability] = useState<"loading" | "ready" | "error">("loading");
   // False until the visitor moves between steps: the very first step appears with the dialog itself.
   const [navigated, setNavigated] = useState(false);
   const [fields, setFields] = useState<Fields>(EMPTY_FIELDS);
@@ -137,23 +122,6 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
   const { days, anchor } = picked;
   const runs = useMemo(() => runsOf(days), [days]);
 
-  const showCounts = useCallback((counts: Record<string, number> | null) => {
-    // Without the counts the calendar still works: the server checks every day again when sending.
-    setBooked(counts ?? {});
-    setAvailability(counts ? "ready" : "error");
-  }, []);
-
-  // The counts as the server has them when the dialog opens.
-  useEffect(() => {
-    let current = true;
-    void fetchBooked().then((counts) => {
-      if (current) showCounts(counts);
-    });
-    return () => {
-      current = false;
-    };
-  }, [showCounts]);
-
   const goTo = (next: Step) => {
     setNavigated(true);
     setDirection(next > step ? 1 : -1);
@@ -166,17 +134,12 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
 
   /** Why a click on the calendar was refused, in words. */
   const describeProblem = (problem: PickProblem): string => {
-    if (problem.kind === "tooMany") {
-      return problem.reach
-        ? fill(text.problems.tooFar, { max: problem.max, date: format.short(problem.reach) })
-        : fill(text.problems.tooMany, { max: problem.max });
-    }
-    const why = (day: string, status: "full" | "closed" | "unavailable") => fill(text.problems[status], { date: format.short(day) });
-    return fill(problem.kind === "day" ? text.problems.day : text.problems.blocked, { why: why(problem.day, problem.status) });
+    if (problem.kind === "tooMany") return fill(text.problems.tooMany, { max: problem.max });
+    return fill(text.problems.day, { why: fill(text.problems.unavailable, { date: format.short(problem.day) }) });
   };
 
   const pick = (iso: string) => {
-    const { problem, ...next } = pickDay(picked, iso, mode, today, booked);
+    const { problem, ...next } = pickDay(picked, iso, mode, today);
     setNotice(problem ? describeProblem(problem) : null);
     if (problem) return;
     setPicked(next);
@@ -270,11 +233,9 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
       if (response.ok) {
         goTo(4);
       } else if (response.status === 409) {
-        // Someone took a day first (or this phone number already asked for it): nothing was saved.
-        // Show the real counts again and let the visitor choose again.
+        // This phone number already asked for some of these days: nothing was saved. Those days come out; the rest stay chosen.
         const data: { reason?: string; dates?: string[] } | null = await response.json().catch(() => null);
-        showCounts(await fetchBooked());
-        setPicked(NOTHING_PICKED);
+        setPicked((current) => ({ days: current.days.filter((day) => !data?.dates?.includes(day)), anchor: null }));
         setNotice(conflictMessage(data));
         goTo(1);
       } else {
@@ -328,7 +289,7 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
         <div key={step} className={styles.pane} data-direction={direction} data-initial={navigated ? undefined : ""}>
           {step === 1 && (
             <div className={styles.dateStep}>
-              <BookingCalendar today={today} days={days} mode={mode} onMode={changeMode} anchor={anchor} booked={booked} onPick={pick} />
+              <BookingCalendar today={today} days={days} mode={mode} onMode={changeMode} anchor={anchor} onPick={pick} />
 
               <div ref={timesRef} className={styles.times}>
                 {notice && (
@@ -373,10 +334,6 @@ function BookingFlow({ onClose }: { onClose: () => void }) {
                     <p className={styles.emptyTitle}>{text.pickFirstTitle}</p>
                     <p className={styles.emptyText}>{text.pickFirstText}</p>
                   </div>
-                )}
-
-                {availability === "error" && (
-                  <p className={styles.softNote}>{text.availabilityError}</p>
                 )}
               </div>
             </div>

@@ -216,6 +216,15 @@ export function overbookedDays(reservations: readonly ReservationRecord[], item:
   return reservationDates(item).filter((day) => (taken[day] ?? 0) >= DAY_CAPACITY);
 }
 
+/** For each day of this request: the places accepted bookings already hold, and who else is waiting for it. */
+export function contestedDays(reservations: readonly ReservationRecord[], item: ReservationRecord): { day: string; accepted: number; waiting: string[] }[] {
+  const others = reservations.filter((other) => other.id !== item.id);
+  const taken = countBookedDays(others);
+  return reservationDates(item)
+    .map((day) => ({ day, accepted: taken[day] ?? 0, waiting: others.filter((other) => other.status === "new" && reservationDates(other).includes(day)).map((other) => other.name) }))
+    .filter((entry) => entry.accepted > 0 || entry.waiting.length > 0);
+}
+
 export type CollabStatus = "new" | "replied" | "archived";
 export const COLLAB_STATUSES: readonly CollabStatus[] = ["new", "replied", "archived"];
 

@@ -283,3 +283,59 @@ html[dir="rtl"] .way:focus-visible .go {
     transform: none;
   }
 }
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .section {
+  padding-block: 96px;
+  text-align: center;
+}
+
+:global(.theme-espresso) .title {
+  font-weight: 400;
+}
+
+:global(.theme-espresso) .accent {
+  display: block;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--gold);
+  animation: none;
+  font-family: var(--font-script), cursive;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:global(.theme-espresso) .way {
+  background: none;
+  border: 1px solid rgba(185, 154, 112, 0.45);
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: start;
+}
+
+:global(.theme-espresso) .way::before {
+  display: none;
+}
+
+:global(.theme-espresso) .way:hover {
+  border-color: var(--gold);
+}
+
+:global(.theme-espresso) .icon {
+  background: none;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+:global(.theme-espresso) .value {
+  font-weight: 400;
+}
+
+:global(.theme-espresso) .go {
+  background: none;
+  border: 1px solid rgba(243, 237, 228, 0.65);
+  color: var(--ink);
+}

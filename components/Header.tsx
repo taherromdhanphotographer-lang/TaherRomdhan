@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CLIENT_AREA_HREF, NAV_LINKS } from "@/lib/content";
+import { CLIENT_AREA_HREF, HOME_NAV_LINKS, NAV_LINKS, SOCIAL_LINKS } from "@/lib/content";
 import { localePath } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/format";
 import { useI18n } from "./I18nProvider";
+import SocialIcon from "./SocialIcon";
 import styles from "./Header.module.css";
 
 type HeaderProps = {
@@ -19,6 +20,8 @@ type HeaderProps = {
   switchHref?: string;
   /** Hold the bar at the top of the screen for the whole page (the home page does); otherwise it scrolls away. */
   sticky?: boolean;
+  /** The home page's look: clear over the hero, with the logo, the home links and the social icons. */
+  overlay?: boolean;
 };
 
 /** A small head and shoulders, drawn in the button's own colour. */
@@ -54,9 +57,10 @@ function ArrowUpRight({ rtl }: { rtl: boolean }) {
  * The navigation bar, shared by every public page: one small white pill that hangs over the top of the
  * page (and over the hero's photographs), with the name on the left, the links in the middle and two
  * buttons on the right: the client area (outlined) and the main sand one. It scrolls away with the page, unless `sticky` is set: then it stays at
- * the top of the screen however far the page is scrolled.
+ * the top of the screen however far the page is scrolled. The home page's `overlay` variant is not a pill: it is clear over the hero and turns
+ * dark once the page is scrolled.
  */
-export default function Header({ current, cta, account, switchHref, sticky = false }: HeaderProps) {
+export default function Header({ current, cta, account, switchHref, sticky = false, overlay = false }: HeaderProps) {
   const { locale, dir, t } = useI18n();
   const rtl = dir === "rtl";
   const mainCta = cta ?? { label: t.nav.reservation, href: localePath(locale, "/#reservation") };
@@ -81,22 +85,51 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
 
   const close = () => setOpen(false);
 
+  // The overlay bar's right side: the social profiles, the client area and the language.
+  const tools = (
+    <>
+      {SOCIAL_LINKS.map((link) => (
+        <a key={link.name} href={link.href} className={styles.round} aria-label={link.label} target="_blank" rel="noopener noreferrer">
+          <SocialIcon name={link.name} />
+        </a>
+      ))}
+      <span className={styles.rule} aria-hidden="true" />
+      {clientArea && (
+        <Link href={clientArea.href} className={styles.round} aria-label={clientArea.label} title={clientArea.label} onClick={close}>
+          <UserIcon />
+        </Link>
+      )}
+      {switchHref && (
+        <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={styles.lang} aria-label={t.nav.switchAria}>
+          {t.nav.switchLabel}
+        </a>
+      )}
+    </>
+  );
+
   return (
     <header
-      className={styles.header}
+      className={overlay ? `${styles.header} ${styles.overlay}` : styles.header}
       data-sticky={sticky ? "" : undefined}
       data-scrolled={scrolled || open ? "" : undefined}
       data-open={open ? "" : undefined}
     >
       <div className={`container ${styles.bar}`}>
         <Link href={localePath(locale, "/")} className={styles.brand} onClick={close} aria-label={fill(t.nav.homeLabel, { name: t.brand.name })}>
-          <span className={styles.dot} aria-hidden="true" />
-          {t.brand.name}
+          {overlay ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a small static logo, shown as it is
+            <img src="/wordmark.png" alt="" className={styles.logo} />
+          ) : (
+            <>
+              <span className={styles.dot} aria-hidden="true" />
+              {t.brand.name}
+            </>
+          )}
         </Link>
 
         <nav id="site-menu" className={styles.nav} aria-label={t.nav.mainLabel}>
           <ul className={styles.links}>
-            {NAV_LINKS.map((link) => (
+            {(overlay ? HOME_NAV_LINKS : NAV_LINKS).map((link) => (
               <li key={link.href}>
                 <Link href={localePath(locale, link.href)} className={styles.link} aria-current={current === link.href ? "page" : undefined} onClick={close}>
                   {t.nav[link.key]}
@@ -106,43 +139,51 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
           </ul>
           {/* The buttons again, for the folded menu (the bar's own are hidden there). */}
           <div className={`${styles.actions} ${styles.actionsInMenu}`}>
-            {switchHref && (
-              <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
-                <GlobeIcon />
-                {t.nav.switchLabel}
-              </a>
+            {overlay ? tools : (
+              <>
+                {switchHref && (
+                  <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+                    <GlobeIcon />
+                    {t.nav.switchLabel}
+                  </a>
+                )}
+                {clientArea && (
+                  <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`} onClick={close}>
+                    <UserIcon />
+                    {clientArea.label}
+                  </Link>
+                )}
+                <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`} onClick={close}>
+                  {mainCta.label}
+                  <ArrowUpRight rtl={rtl} />
+                </Link>
+              </>
             )}
-            {clientArea && (
-              <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`} onClick={close}>
-                <UserIcon />
-                {clientArea.label}
-              </Link>
-            )}
-            <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`} onClick={close}>
-              {mainCta.label}
-              <ArrowUpRight rtl={rtl} />
-            </Link>
           </div>
         </nav>
 
         <div className={`${styles.actions} ${styles.actionsInBar}`}>
-          {/* A plain link, not <Link>: the other language is another root layout, so the page reloads anyway. */}
-          {switchHref && (
-            <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
-              <GlobeIcon />
-              {t.nav.switchLabel}
-            </a>
+          {overlay ? tools : (
+            <>
+              {/* A plain link, not <Link>: the other language is another root layout, so the page reloads anyway. */}
+              {switchHref && (
+                <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+                  <GlobeIcon />
+                  {t.nav.switchLabel}
+                </a>
+              )}
+              {clientArea && (
+                <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`}>
+                  <UserIcon />
+                  {clientArea.label}
+                </Link>
+              )}
+              <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`}>
+                {mainCta.label}
+                <ArrowUpRight rtl={rtl} />
+              </Link>
+            </>
           )}
-          {clientArea && (
-            <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`}>
-              <UserIcon />
-              {clientArea.label}
-            </Link>
-          )}
-          <Link href={mainCta.href} className={`mono keep-case ${styles.cta}`}>
-            {mainCta.label}
-            <ArrowUpRight rtl={rtl} />
-          </Link>
         </div>
 
         <button

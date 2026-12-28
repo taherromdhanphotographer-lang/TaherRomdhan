@@ -18,7 +18,7 @@
   background: var(--sand);
   border-radius: 9999px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  color: var(--ink);
+  color: var(--on-sand);
   font-size: 15px;
   line-height: 24px;
   letter-spacing: 0.04em;
@@ -90,5 +90,36 @@
   .ticker {
     row-gap: 4px;
     padding: 12px 20px;
+  }
+}
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .band {
+  padding: 40px 0;
+}
+
+:global(.theme-espresso) .ticker {
+  padding: 18px 0;
+  background: none;
+  border-block: 1px solid rgba(185, 154, 112, 0.35);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--beige);
+  letter-spacing: 0.24em;
+  justify-content: space-evenly;
+}
+
+:global(.theme-espresso) .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  background: var(--gold);
+  rotate: 45deg;
+}
+
+/* On a phone the name is said once. */
+@media (max-width: 720px) {
+  :global(.theme-espresso) .group:not(:first-child) {
+    display: none;
   }
 }

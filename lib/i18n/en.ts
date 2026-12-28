@@ -14,8 +14,6 @@ import { forms } from "./format";
 export const en = {
   brand: {
     name: "Taher Romdhan",
-    /** What the collaborations list calls the photographer: "Taher × Maison Firdaws". */
-    firstName: "Taher",
   },
 
   meta: {
@@ -25,9 +23,9 @@ export const en = {
         "Fine-art portraiture, architectural studies, and brand campaigns photographed on medium-format film and digital in Paris and worldwide.",
     },
     collab: {
-      title: "Collaborations — Taher Romdhan",
+      title: "Bon Plan — Taher Romdhan",
       description:
-        "Brands, designers, venues and artists Taher Romdhan has made work with, and an open invitation to propose the next collaboration.",
+        "Bon plan: the brands, designers, venues and artists Taher Romdhan recommends.",
     },
   },
 
@@ -38,13 +36,16 @@ export const en = {
     homeLabel: "{name}, home",
     openMenu: "Open menu",
     closeMenu: "Close menu",
-    about: "About Me",
+    home: "Home",
+    portfolio: "Portfolio",
+    contact: "Contact",
+    packs: "Packs",
     gallery: "Gallery",
-    collaborations: "Collaborations",
+    collaborations: "Bon Plan",
     feedbacks: "Feedbacks",
     reservation: "Reservation",
     clientArea: "Client area",
-    collaborate: "Collaborate",
+    collaborate: "Propose",
     /** The button that goes to the other language: it names that language, in that language. */
     switchLabel: "العربية",
     switchAria: "Read this page in Arabic",
@@ -53,28 +54,15 @@ export const en = {
 
   hero: {
     name: "Taher Romdhan",
-    slogan: "Photographer",
+    logoAlt: "Taher Romdhan Photography",
+    slogan: "Capturing your most beautiful moments",
+    work: "View my work",
+    scroll: "Scroll down",
     socialLabel: "Social media",
   },
 
-  about: {
-    eyebrow: "ABOUT THE PHOTOGRAPHER",
-    description: "Welcome to my world of photography, where every frame tells a story and every detail matters.",
-    place: "Tunisia",
-    light: "Natural light",
-    disciplinesLabel: "Disciplines",
-    disciplines: ["Editorial Portraits", "Brand Campaigns", "Architecture & Interiors", "Weddings"],
-    statValue: "5+",
-    statLabel: "Years of experience",
-    portraitAlt: "Portrait of the photographer in a black t-shirt, standing in front of a gold-framed red arch",
-    lensLabel: "Take a shot of the portrait",
-    lensTip: "Take a shot",
-    lensCaptured: "Captured ✓",
-    lensStatus: "Photo captured",
-  },
-
   gallery: {
-    eyebrow: "CURATED GALLERY",
+    eyebrow: "Curated gallery",
     title: "Selected Photographs",
     all: "All",
     tabsLabel: "Gallery categories",
@@ -94,6 +82,20 @@ export const en = {
       oneSpread: "Photograph {a} of {n}",
       twoSpread: "Photographs {a} and {b} of {n}",
     },
+  },
+
+  /** The words around the packages. The packs themselves come from the dashboard; `items` are samples shown only until their table exists. */
+  packs: {
+    eyebrow: "Our packs",
+    title: "Choose your story",
+    price: "Price on request",
+    cta: "Reserve this pack",
+    empty: "New packs are on their way.",
+    items: [
+      { name: "Essential", description: "For an intimate session.", features: ["2 hours of coverage", "One location", "40 retouched photos", "Private online gallery"] },
+      { name: "Signature", description: "For the engagement or the big evening.", features: ["5 hours of coverage", "Two locations", "150 retouched photos", "Short highlight film", "Private online gallery"] },
+      { name: "Royal", description: "For the whole wedding, from the first look.", features: ["Full day coverage", "Unlimited locations", "300 retouched photos", "Wedding film", "Printed album"] },
+    ],
   },
 
   reservation: {
@@ -129,12 +131,11 @@ export const en = {
     pickLast: " · now pick the last day, or continue with this day",
     startOver: "Start over",
     noTimeTitle: "No need to choose a time",
-    noTimeText: "Just pick the day. We will get in touch to agree the exact time with you.",
+    noTimeText: "Just pick your days. We will call you to confirm them and agree the time.",
     pickFirstTitle: "Pick your first day",
     pickFirstText:
-      "Click one day, or several days that are apart. To book days in a row, switch to Interval and click the first and the last day. Each day takes two reservations: a day marked 1/2 can still be booked.",
+      "Click one day, or several days that are apart. To book days in a row, switch to Interval and click the first and the last day.",
     removeHint: "Click a chosen day again to remove it.",
-    availabilityError: "We could not check which days are taken. You can still choose: we will tell you if a day has gone.",
     selectDays: "Select your days",
 
     // Step 2: the details.
@@ -143,7 +144,7 @@ export const en = {
     fullName: "Full name",
     fullNamePlaceholder: "Camille Laurent",
     phone: "Phone",
-    phonePlaceholder: "+216 22 345 678",
+    phonePlaceholder: "22 345 678",
     address: "Address",
     addressPlaceholder: "Street, city",
     notes: "Anything we should know?",
@@ -151,7 +152,7 @@ export const en = {
     notesPlaceholder: "Location, mood, number of people…",
     validation: {
       name: "Please enter your name.",
-      phone: "Enter a valid phone number.",
+      phone: "Enter your 8-digit phone number.",
       address: "Please enter your address.",
     },
 
@@ -185,13 +186,9 @@ export const en = {
 
     // Why a click on the calendar was refused, and what went wrong when sending.
     problems: {
-      full: "{date} is fully booked",
-      closed: "{date} is closed",
       unavailable: "{date} is not available",
       day: "{why}.",
       tooMany: "A request can hold up to {max} days. Remove a day to add another.",
-      tooFar: "A request can hold up to {max} days. The furthest this interval can go is {date}.",
-      blocked: "{why}, so your interval cannot run through it. Pick a nearer day, or start over.",
     },
     /** What went wrong when sending. The reservation API answers with a `code` (see app/api/reservation/route.ts) and these are its words. */
     errors: {
@@ -213,17 +210,10 @@ export const en = {
       weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       previousMonth: "Previous month",
       nextMonth: "Next month",
-      key: "Key",
-      available: "Available",
-      half: "1/{n} booked, still open",
-      full: "Fully booked",
       /** What a screen reader hears for a day: "Saturday 12 December 2026, available". */
       dayLabel: "{date}, {state}",
       daySelectedLabel: "{date}, {state}, selected",
       dayAvailable: "available",
-      dayHalf: "{held} of {n} places taken, still available",
-      dayFull: "fully booked",
-      dayClosed: "studio closed",
       dayUnavailable: "not available to book",
       /** The two ways a click is read: a day in or out, or the two ends of an interval. */
       mode: { label: "How to choose", days: "Days", interval: "Interval" },
@@ -261,7 +251,7 @@ export const en = {
   },
 
   feedbacks: {
-    eyebrow: "CLIENT FEEDBACKS",
+    eyebrow: "Client feedbacks",
     titleLead: "Words from",
     titleMark: "recent collaborators and clients.",
     previous: "Previous feedback",
@@ -273,40 +263,39 @@ export const en = {
 
   collab: {
     hero: {
-      title: ["Made", "together."],
+      title: ["Bon", "plan."],
       /** What a screen reader hears for the title: "Collaborations: Made together." */
-      titleLabel: "Collaborations: {title}",
-      lead: "I make work with brands, designers, venues and artists. Have a project in mind? Let\u2019s talk.",
-      propose: "Propose a collaboration",
-      browse: "Browse the work",
+      titleLabel: "{title}",
+      lead: "Good addresses we recommend: brands, designers, venues and artists. Know one? Tell us.",
+      propose: "Propose a bon plan",
+      browse: "See the bons plans",
       scroll: "Scroll",
     },
-    marquee: "Collab",
+    marquee: "Bon plan",
     showcase: {
       emptyLead: "New work,",
       emptyAccent: "coming soon",
-      titleLead: "Work we made",
-      titleAccent: "together",
+      titleLead: "Our bons plans",
+      titleAccent: "picked for you",
       all: "All",
-      filterLabel: "Filter collaborations",
-      showing: forms({ one: "Showing {n} collaboration", other: "Showing {n} collaborations" }),
-      viewRow: "View collaboration: {title}, with {partner}",
-      view: "View collaboration",
+      filterLabel: "Filter the bons plans",
+      showing: forms({ one: "Showing {n} bon plan", other: "Showing {n} bons plans" }),
+      viewRow: "View bon plan: {title}, {partner}",
+      view: "View bon plan",
     },
     dialog: {
-      close: "Close collaboration",
+      close: "Close bon plan",
       previous: "Previous photograph",
       next: "Next photograph",
       film: "Film ",
       photograph: "Photograph ",
-      with: "with",
       showPhoto: "Show photograph {i} of {n}",
       showFilm: "Show film {i} of {n}",
-      prompt: "Have something like this in mind?",
-      cta: "Collaborate with me",
+      prompt: "Interested in this bon plan?",
+      cta: "Ask about this bon plan",
     },
     process: {
-      eyebrow: "HOW IT WORKS",
+      eyebrow: "How it works",
       titleLead: "Call or email.",
       titleAccent: "That\u2019s it.",
       call: "Call",

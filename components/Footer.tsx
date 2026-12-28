@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { FOOTER_LINKS } from "@/lib/content";
+import { CONTACT, FOOTER_LINKS, SOCIAL_LINKS } from "@/lib/content";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/format";
 import { getDictionary } from "@/lib/i18n";
 import Year from "./Year";
+import SocialIcon from "./SocialIcon";
 import styles from "./Footer.module.css";
 
 /**
@@ -13,10 +14,25 @@ import styles from "./Footer.module.css";
 export default function Footer({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
   return (
-    <footer className={styles.footer}>
+    <footer id="contact" className={styles.footer}>
+      {/* How to reach the studio. */}
+      <div className={styles.contact}>
+        <a href={`tel:${CONTACT.phoneHref}`} dir="ltr" className={styles.phone}>
+          {CONTACT.phone}
+        </a>
+        {SOCIAL_LINKS.map((link) => (
+          <a key={link.name} href={link.href} className={styles.social} aria-label={link.label} target="_blank" rel="noopener noreferrer">
+            <SocialIcon name={link.name} />
+          </a>
+        ))}
+      </div>
+
       <div className={`container ${styles.bar}`}>
         <Link href={localePath(locale, "/")} className={styles.brand} aria-label={fill(t.nav.homeLabel, { name: t.brand.name })}>
-          {t.brand.name}
+          <span className={styles.brandText}>{t.brand.name}</span>
+          {/* The official logo is white: it shows on the dark theme only. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small static logo, shown as it is */}
+          <img src="/wordmark.png" alt="" className={styles.brandLogo} />
         </Link>
 
         <nav aria-label={t.nav.footerLabel}>

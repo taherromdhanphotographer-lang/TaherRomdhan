@@ -16,7 +16,7 @@ where each one is.
 
 ## Apply the migrations
 
-Run the seven files of `supabase/migrations/`, **in order** (the numbers in their names are the order). Either:
+Run the files of `supabase/migrations/`, **in order** (the numbers in their names are the order). Either:
 
 - **SQL Editor** (no tools needed): open each file, paste it, **Run**. One at a time, in order.
 - **CLI**: `npx supabase login`, then in this folder `npx supabase init` (once; it only adds `supabase/config.toml`),
@@ -37,6 +37,9 @@ check that broke: send it to me. It is safe on a database that already has data.
 | `…_security` | row level security on every table, no privileges for the public roles |
 | `…_session_type_optional` | a reservation may have no session type (the booking form does not ask for one) |
 | `…_hero_images` | `hero_images` (the home page's hero photographs) and `replace_hero_images` |
+| `…_packs` | `packs` (the home page's packages, starting with three samples), `save_pack` and `move_pack` |
+| `…_free_requests` | `add_reservation` accepts a request for any day; only confirmed bookings are limited |
+| `…_short_phones` | rewrites older `+216` reservation numbers as 8 digits |
 
 ### Files
 

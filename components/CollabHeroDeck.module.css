@@ -221,3 +221,9 @@
     transition: none;
   }
 }
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .card {
+  border-radius: 6px;
+  background: var(--dark-brown);
+}

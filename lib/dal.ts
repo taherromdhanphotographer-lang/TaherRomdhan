@@ -6,7 +6,9 @@ import { utcISO } from "./availability";
 import { withNumbers } from "./collaborations";
 import { PHOTO_LIBRARY, type Collaboration } from "./content";
 import { numberGallery, type NumberedCategory } from "./gallery-model";
+import type { Pack } from "./packs-model";
 import { listHeroImages } from "./store/hero";
+import { listPacks } from "./store/packs";
 import {
   countBookedDays,
   toClient,
@@ -74,6 +76,12 @@ export async function getHeroAdminData(): Promise<{ selected: string[]; availabl
   for (const src of hero ?? []) available.set(src, { src, alt: "Photograph in the hero" });
   for (const { src, alt } of [...inGallery, ...PHOTO_LIBRARY]) available.set(src, { src, alt });
   return { selected: hero ?? [], available: [...available.values()], ready: hero !== null };
+}
+
+/** The home page's packs, for the studio to edit. Null until the database has their table. */
+export async function getPacksAdminData(): Promise<Pack[] | null> {
+  await requireAdmin();
+  return listPacks();
 }
 
 /** An accepted booking, with everything the agenda shows about it. */

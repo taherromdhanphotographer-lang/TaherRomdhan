@@ -7,7 +7,7 @@ import { COLLABORATIONS_TAG } from "@/lib/collaborations";
 import { PHOTO_LIBRARY, VIDEO_LIBRARY } from "@/lib/content";
 import { RESERVATION_STATUSES, STAGE_IDS, USERNAME_PATTERN, WORK_CATEGORIES, type StageId, type WorkCategory } from "@/lib/dashboard";
 import { poseById } from "@/lib/poses";
-import { isValidAddress, isValidPhone } from "@/lib/booking";
+import { isValidAddress, isValidPhone, tunisianPhone } from "@/lib/booking";
 import { generateAccessCode, hashSecret, normalizeCode } from "@/lib/secrets";
 import { createClientRecord, deleteClientRecord, setClientCode } from "@/lib/store/clients";
 import { sourceIds, totalBytes } from "@/lib/store/files";
@@ -341,7 +341,7 @@ export async function manageCollabCategoryAction(_previous: FormResult, formData
 export async function addBookingAction(_previous: FormResult, formData: FormData): Promise<FormResult> {
   await requireAdmin();
   const name = field(formData, "name");
-  const phone = field(formData, "phone");
+  const phone = tunisianPhone(field(formData, "phone"));
   const address = field(formData, "address");
   const from = field(formData, "from");
   const to = field(formData, "to") || from;
@@ -349,7 +349,7 @@ export async function addBookingAction(_previous: FormResult, formData: FormData
   const poses = [...new Set(formData.getAll("poses").map(String))];
 
   if (!name || name.length > 120) return { ok: false, error: "Enter the client's name (120 characters at most)." };
-  if (!isValidPhone(phone)) return { ok: false, error: "Enter a valid phone number." };
+  if (!phone) return { ok: false, error: "Enter the 8-digit phone number." };
   if (!isValidAddress(address)) return { ok: false, error: "Enter the address." };
   if (!parseISO(from) || !parseISO(to)) return { ok: false, error: "Choose the date." };
   if (to < from) return { ok: false, error: "The last day cannot come before the first." };

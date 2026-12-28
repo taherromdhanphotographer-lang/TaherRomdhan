@@ -17,6 +17,10 @@
   --line: rgba(26, 22, 19, 0.12);
   --placeholder: rgba(26, 22, 19, 0.4);
   --shadow-hairline: 0 0 0 1px rgba(26, 22, 19, 0.08);
+  /* Cards, and the text on ink or sand fills: the home page's theme (below) changes them. */
+  --surface: #fff;
+  --on-ink: #fff;
+  --on-sand: #1a1613;
 
   /* Layout. The header is a small floating pill: 16px from the top and 48px tall, so --header-height
      is the space it takes up (sections pad their tops by that much). */
@@ -120,6 +124,202 @@ button {
   outline-offset: 3px;
 }
 
+/* ------------------------------------------------------- Home page theme */
+
+/* The studio's palette: the home page is wrapped in .theme-espresso, which gives the shared tokens its own values. */
+.theme-espresso {
+  --espresso: #17110f;
+  --dark-brown: #30221c;
+  --mocha: #604735;
+  --gold: #b99a70;
+  --beige: #d8c8b3;
+
+  --ivory: var(--espresso);
+  --ivory-soft: #241a15;
+  --surface: var(--dark-brown);
+  --ink: #f3ede4;
+  --brown: var(--beige);
+  --sand: var(--gold);
+  --sand-deep: var(--gold);
+  --cream: #f3ede4;
+  --on-ink: var(--espresso);
+  --on-sand: var(--espresso);
+  --line: rgba(243, 237, 228, 0.14);
+  --shadow-hairline: 0 0 0 1px rgba(185, 154, 112, 0.24);
+
+  /* The hero's type everywhere: one elegant serif. */
+  --font-sans: var(--font-serif);
+  --font-display: var(--font-serif);
+  --font-mono: var(--font-serif);
+  --font-hero: var(--font-serif);
+
+  background: var(--espresso);
+  color: var(--ink);
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1.0625rem;
+}
+
+.theme-espresso .mono {
+  font-size: 0.875rem;
+}
+
+/* Every other section sits on the dark brown. */
+.theme-espresso #gallery,
+.theme-espresso #work,
+.theme-espresso #reservation,
+.theme-espresso #contact {
+  --ivory: var(--dark-brown);
+  --surface: #3d2c24;
+}
+
+/* ---- From one section to the next ----
+   No edges: each section starts in the colour of the one above and melts into its own, a fine gold thread is
+   drawn down across the join, and the content comes into focus as it arrives. */
+
+.theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact) {
+  position: relative;
+  /* Keeps a section's moving background (components/Ambient.tsx) above its colour and under its content. */
+  isolation: isolate;
+  background: linear-gradient(180deg, var(--from) 0, var(--ivory) 260px);
+}
+
+.theme-espresso :is(#gallery, #work, #reservation, #contact) {
+  --from: var(--espresso);
+}
+
+.theme-espresso :is(#packs, #feedbacks, #request) {
+  --from: var(--dark-brown);
+}
+
+.theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -44px;
+  left: 50%;
+  width: 1px;
+  height: 88px;
+  background: linear-gradient(180deg, transparent, var(--gold) 35%, var(--gold) 65%, transparent);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact)::after {
+      transform-origin: top;
+      animation: line-fall linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+
+    /* Not the dialogs: they open over the page. Not the pack cards: they have their own entrance. */
+    .theme-espresso :is(#gallery, #reservation, #feedbacks) > :not(dialog, [data-ambient]),
+    .theme-espresso #packs header {
+      animation: focus-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+
+    /* The headings gather their letters as they arrive, and the fine line draws itself. */
+    .theme-espresso :is(#gallery, #packs, #feedbacks, #work, #request) h2 {
+      animation: title-gather linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 32%;
+    }
+
+    .theme-espresso .kicker::before {
+      transform-origin: right;
+      animation: line-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 35%;
+    }
+  }
+}
+
+@keyframes line-fall {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    translate: 0 56px;
+  }
+}
+
+@keyframes title-gather {
+  from {
+    opacity: 0;
+    letter-spacing: 0.42em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.16em;
+  }
+}
+
+@keyframes line-draw {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* The dialogs stay light, like paper laid over the dark page. */
+.theme-espresso dialog {
+  --ivory: #f3ede4;
+  --ivory-soft: #f8f4ee;
+  --surface: #fff;
+  --ink: #17110f;
+  --brown: var(--mocha);
+  --beige: #d8c8b3;
+  --gold: #b99a70;
+  --sand: var(--gold);
+  --sand-deep: #9a7c54;
+  --on-sand: #17110f;
+  --on-ink: #fff;
+  --line: rgba(23, 17, 15, 0.12);
+  --shadow-hairline: 0 0 0 1px rgba(23, 17, 15, 0.08);
+  color: var(--ink);
+}
+
+body:has(.theme-espresso) {
+  background: #17110f;
+}
+
+/* A section's heading on the home page, built like the logo: spaced capitals, then a fine line running into a script word. */
+.theme-espresso :is(#gallery, #packs, #feedbacks, #work, #request) h2 {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(26px, 3.2vw, 44px);
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.theme-espresso .kicker {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-script), cursive;
+  font-size: clamp(30px, 2.8vw, 40px);
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--gold);
+}
+
+.theme-espresso .kicker::before {
+  content: "";
+  width: clamp(48px, 9vw, 130px);
+  height: 1px;
+  background: currentColor;
+}
+
 /* ----------------------------------------------------------- Shared classes */
 
 .container {
@@ -186,6 +386,8 @@ html[dir="rtl"] {
   /* The Arabic layout loads one family for the interface (--font-sans); the headings and the small labels use it too. */
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
+  --font-serif: var(--font-hero);
+  --font-script: var(--font-name);
 }
 
 /* Arabic letters join to their neighbours: spacing them out pulls the words apart, and there are no capitals to switch on. */

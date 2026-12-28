@@ -118,9 +118,9 @@ export default function CollabManager({ collaborations, categories, uploads }: P
       <header className={styles.pageHead}>
         <div className={styles.headText}>
           <p className="mono eyebrow">Studio</p>
-          <h1 className={styles.title}>Collaborations</h1>
+          <h1 className={styles.title}>Bon plan</h1>
           <p className={styles.sub}>
-            The work shown on your Collaborations page. The order here is the order visitors see, and every change appears on the site straight away.
+            The bons plans shown on your Bon Plan page. The order here is the order visitors see, and every change appears on the site straight away.
           </p>
         </div>
         <div className={styles.btnRow}>

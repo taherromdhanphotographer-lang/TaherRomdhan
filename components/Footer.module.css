@@ -16,10 +16,10 @@
   justify-content: space-between;
   gap: 24px;
   padding: 8px 24px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(200, 173, 138, 0.18),
+    0 0 0 1px rgba(185, 154, 112, 0.18),
     0 10px 28px -14px rgba(41, 37, 34, 0.28),
     0 2px 6px -2px rgba(41, 37, 34, 0.08);
 }
@@ -98,4 +98,103 @@
   .footer {
     padding: 16px 0 24px;
   }
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.phone,
+.social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 9999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-hairline);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.phone {
+  padding: 0 18px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.social {
+  width: 36px;
+}
+
+.social svg {
+  width: 16px;
+  height: 16px;
+}
+
+.phone:hover,
+.social:hover {
+  background: var(--sand);
+  color: var(--on-sand);
+}
+
+.brandLogo {
+  display: none;
+  width: 150px;
+  height: auto;
+}
+
+:global(.theme-espresso) .brandText {
+  display: none;
+}
+
+:global(.theme-espresso) .brandLogo {
+  display: block;
+}
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .footer {
+  padding: 88px 0 40px;
+}
+
+:global(.theme-espresso) .contact {
+  margin-bottom: 32px;
+}
+
+:global(.theme-espresso) .phone,
+:global(.theme-espresso) .social {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(243, 237, 228, 0.55);
+}
+
+:global(.theme-espresso) .phone:hover,
+:global(.theme-espresso) .social:hover {
+  background: var(--gold);
+  color: var(--espresso);
+}
+
+:global(.theme-espresso) .bar {
+  flex-direction: column;
+  gap: 24px;
+  padding: 36px 0 0;
+  background: none;
+  border-top: 1px solid rgba(185, 154, 112, 0.35);
+  border-radius: 0;
+  box-shadow: none;
+  text-align: center;
+}
+
+:global(.theme-espresso) .brandLogo {
+  width: 220px;
+}
+
+:global(.theme-espresso) .link {
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }

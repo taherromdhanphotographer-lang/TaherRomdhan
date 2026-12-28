@@ -82,3 +82,36 @@
     animation: none;
   }
 }
+
+/* ---- On the home page's dark theme ---- */
+:global(.theme-espresso) .wrap {
+  background: var(--espresso);
+}
+
+:global(.theme-espresso) .band {
+  background: none;
+  border-block: 1px solid rgba(185, 154, 112, 0.35);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--beige);
+}
+
+:global(.theme-espresso) .band::before,
+:global(.theme-espresso) .band::after {
+  background: linear-gradient(to var(--fade, right), var(--espresso), transparent);
+}
+
+:global(.theme-espresso) .band::after {
+  --fade: left;
+}
+
+:global(.theme-espresso) .group {
+  font-size: 0.875rem;
+  letter-spacing: 0.24em;
+}
+
+:global(.theme-espresso) .dot {
+  border-radius: 0;
+  rotate: 45deg;
+  background: var(--gold);
+}

@@ -14,7 +14,7 @@ import picker from "./WorksManager.module.css";
 
 type Photo = { src: string; alt: string };
 
-/** The photographs of the home page's hero wall: which ones, and in what order. */
+/** The photographs of the home page's hero slideshow: which ones, and in what order. */
 export default function HeroManager({ selected, available, ready }: { selected: string[]; available: Photo[]; ready: boolean }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveHeroAction, null);
   const [photos, setPhotos] = useState(selected);
@@ -42,7 +42,7 @@ export default function HeroManager({ selected, available, ready }: { selected: 
           <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Gallery</h1>
           <p className={styles.sub}>
-            The moving photographs at the top of your home page. Choose them and set their order, then save. With none chosen, the site shows its own set.
+            The slideshow at the top of your home page. Choose them and set their order, then save. With none chosen, the site shows its own set.
           </p>
         </div>
         <div className={styles.btnRow}>

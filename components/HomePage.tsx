@@ -1,15 +1,15 @@
-import About from "@/components/About";
 import Feedbacks from "@/components/Feedbacks";
 import Footer from "@/components/Footer";
 import Gallery from "@/components/Gallery";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import { I18nProvider } from "@/components/I18nProvider";
+import Packs from "@/components/Packs";
 import Reservation from "@/components/Reservation";
 import Ticker from "@/components/Ticker";
 import { getGallery } from "@/lib/gallery";
 import { getHeroImages } from "@/lib/hero";
-import { heroWall } from "@/lib/hero-model";
+import { getPacks } from "@/lib/packs";
 import { getDictionary } from "@/lib/i18n";
 import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
 
@@ -18,23 +18,25 @@ import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
  * are this same page: each only says which language it is.
  */
 export default async function HomePage({ locale }: { locale: Locale }) {
-  // The studio edits the gallery in the dashboard; the read is cached, so the page stays static until it does.
-  const [gallery, heroImages] = await Promise.all([getGallery(), getHeroImages()]);
+  // The studio edits the gallery and the packs in the dashboard; the reads are cached, so the page stays static until it does.
+  const [gallery, heroImages, packs] = await Promise.all([getGallery(), getHeroImages(), getPacks()]);
 
   return (
     <I18nProvider locale={locale} dictionary={getDictionary(locale)}>
-      {/* Sticky: the bar stays at the top of the screen for the whole page. The template highlights
-          "Gallery" on the home page. */}
-      <Header current="/#gallery" sticky switchHref={localePath(otherLocale(locale), "/")} />
-      <main>
-        <Hero locale={locale} wall={heroWall(heroImages)} />
-        <Ticker locale={locale} />
-        <About locale={locale} />
-        <Gallery categories={gallery.categories} items={gallery.items} />
-        <Reservation />
-        <Feedbacks />
-      </main>
-      <Footer locale={locale} />
+      {/* The home page's dark brown theme (app/globals.css). */}
+      <div className="theme-espresso">
+        {/* Sticky: the bar stays at the top of the screen for the whole page. */}
+        <Header current="/" sticky overlay switchHref={localePath(otherLocale(locale), "/")} />
+        <main>
+          <Hero locale={locale} photos={heroImages} />
+          <Ticker locale={locale} />
+          <Gallery categories={gallery.categories} items={gallery.items} />
+          <Packs locale={locale} packs={packs} />
+          <Reservation />
+          <Feedbacks />
+        </main>
+        <Footer locale={locale} />
+      </div>
     </I18nProvider>
   );
 }

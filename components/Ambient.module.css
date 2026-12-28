@@ -1,0 +1,167 @@
+.ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  color: #b99a70;
+  /* Fades out at both ends, so the sections still melt into each other. */
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 80%, transparent);
+}
+
+/* ---- Two warm lights wandering ---- */
+
+.glow {
+  position: absolute;
+  width: 760px;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(185, 154, 112, 0.22), rgba(185, 154, 112, 0));
+  animation: wander 18s ease-in-out infinite alternate;
+}
+
+.glowA {
+  top: -220px;
+  left: -260px;
+}
+
+.glowB {
+  right: -280px;
+  bottom: -260px;
+  animation-duration: 23s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes wander {
+  to {
+    transform: translate(28vw, 90px) scale(1.25);
+  }
+}
+
+/* ---- Arches, spreading ---- */
+
+.arches {
+  position: absolute;
+  bottom: 0;
+}
+
+.arch {
+  position: absolute;
+  bottom: 0;
+  left: -210px;
+  width: 420px;
+  height: 640px;
+  border: 1px solid currentColor;
+  border-bottom: 0;
+  border-radius: 210px 210px 0 0;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: spread 16s linear infinite;
+}
+
+@keyframes spread {
+  0% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+/* ---- Waves, rolling ---- */
+
+.wave {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  /* The site's base style caps an svg at its box; a wave is twice as wide. */
+  max-width: none;
+  height: 36%;
+  animation: roll linear infinite;
+}
+
+@keyframes roll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---- Threads with a light running along them ---- */
+
+.threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.thread {
+  opacity: 0.28;
+}
+
+.light {
+  opacity: 0.65;
+  stroke: #f0d9ae;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 140 1000;
+  filter: drop-shadow(0 0 6px rgba(240, 217, 174, 0.8));
+  animation: run 11s linear infinite;
+}
+
+@keyframes run {
+  from {
+    stroke-dashoffset: 140;
+  }
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+
+/* ---- Small diamonds, like the ones between the names under the hero ---- */
+
+.spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  rotate: 45deg;
+  opacity: 0;
+  animation: twinkle 7s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.8;
+    translate: 0 -22px;
+  }
+}
+
+@media (max-width: 720px) {
+  .arch {
+    left: -130px;
+    width: 260px;
+    height: 460px;
+  }
+}
+
+/* Keep this last: everything holds still, as a quiet drawing. */
+@media (prefers-reduced-motion: reduce) {
+  .ambient * {
+    animation: none !important;
+  }
+
+  .arch {
+    opacity: 0.25;
+  }
+
+  .light {
+    display: none;
+  }
+}

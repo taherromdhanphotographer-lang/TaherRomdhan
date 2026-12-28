@@ -2,7 +2,7 @@ import { CONTACT } from "@/lib/content";
 import { DIRECTION, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
 import { ARROW_ICON, ARROW_ICON_BACK, Icon, MAIL_ICON, PHONE_ICON } from "./ContactIcon";
-import FlowBackdrop from "./FlowBackdrop";
+import Ambient from "./Ambient";
 import styles from "./CollabProcess.module.css";
 
 /**
@@ -19,8 +19,7 @@ export default function CollabProcess({ locale }: { locale: Locale }) {
   const text = getDictionary(locale).collab.process;
   return (
     <section id="request" className={styles.section} aria-labelledby="collab-process-title">
-      {/* The moving background: drifting dots, wandering lights and slow flowing lines. */}
-      <FlowBackdrop mirror />
+      <Ambient variant="waves" />
 
       <div className="container nav-width">
         <div className={styles.heading}>

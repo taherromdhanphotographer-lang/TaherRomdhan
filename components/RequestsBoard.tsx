@@ -5,7 +5,7 @@ import Image from "next/image";
 import { setReservationStatus } from "@/app/(site)/admin/actions";
 import { DAY_CAPACITY, describeDays, describeTime, formatShortDate } from "@/lib/availability";
 import { SESSION_TYPES } from "@/lib/content";
-import { formatLongDate, reservationDates, timeAgo, type ReservationRecord, type ReservationStatus } from "@/lib/dashboard";
+import { contestedDays, formatLongDate, reservationDates, timeAgo, type ReservationRecord, type ReservationStatus } from "@/lib/dashboard";
 import { posesOf, poseSrc } from "@/lib/poses";
 import { fold, matchesTerms, searchTerms } from "@/lib/search";
 import DashDialog from "./DashDialog";
@@ -181,7 +181,7 @@ export default function RequestsBoard({ reservations, taken, now }: Props) {
         title={selected?.name ?? "Request"}
         description={selected ? `Received ${timeAgo(selected.createdAt, now)}.` : undefined}
       >
-        {selected && <RequestDetails item={selected} taken={taken} onAnswered={close} />}
+        {selected && <RequestDetails item={selected} reservations={reservations} taken={taken} onAnswered={close} />}
       </DashDialog>
     </div>
   );
@@ -304,12 +304,22 @@ function Detail({ term, children, wide }: { term: string; children: ReactNode; w
 }
 
 /** Everything the client sent, in the dialog. Answering from here closes it. */
-function RequestDetails({ item, taken, onAnswered }: { item: ReservationRecord; taken: Record<string, number>; onAnswered: () => void }) {
+function RequestDetails({
+  item,
+  reservations,
+  taken,
+  onAnswered,
+}: {
+  item: ReservationRecord;
+  reservations: ReservationRecord[];
+  taken: Record<string, number>;
+  onAnswered: () => void;
+}) {
   // A visitor can ask for several days at once (an interval).
   const days = reservationDates(item);
-  // While a request waits, show how many places are already taken on its days.
+  // While a request waits, show which of its days others hold or are also waiting for.
   const waiting = item.status === "new";
-  const takenDays = waiting ? days.filter((day) => (taken[day] ?? 0) > 0) : [];
+  const contested = waiting ? contestedDays(reservations, item) : [];
   const fullDays = fullDaysOf(item, taken);
   // The poses the client liked, in the order they picked them (none for requests made before that step).
   const poses = posesOf(item.poses);
@@ -344,8 +354,15 @@ function RequestDetails({ item, taken, onAnswered }: { item: ReservationRecord; 
         <Detail term="Time">{describeTime(item.timeSlot)}</Detail>
         {item.address && <Detail term="Address">{item.address}</Detail>}
         {waiting && (
-          <Detail term="Accepted so far" wide>
-            {takenDays.length > 0 ? takenDays.map((day) => `${formatShortDate(day)} ${taken[day]}/${DAY_CAPACITY}`).join(" · ") : "Every day is still free"}
+          <Detail term="Same days" wide>
+            {contested.length === 0
+              ? "No one else has these days"
+              : contested.map(({ day, accepted, waiting: names }) => (
+                  <span key={day} style={{ display: "block" }}>
+                    {formatShortDate(day)}: {accepted}/{DAY_CAPACITY} accepted
+                    {names.length > 0 ? ` · ${names.length} other waiting (${names.join(", ")})` : ""}
+                  </span>
+                ))}
           </Detail>
         )}
         {poses.length > 0 && (

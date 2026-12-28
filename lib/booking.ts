@@ -13,3 +13,13 @@ export function isValidPhone(value: string): boolean {
   const digits = value.replace(/\D/g, "").length;
   return digits >= 6 && digits <= 15;
 }
+
+/**
+ * A Tunisian number as its 8 digits, or null when it is not one. Spaces and ( ) . - are ignored, and a country code a browser
+ * may fill in (+216, 00216) is dropped, so one person is always the same digits.
+ */
+export function tunisianPhone(value: string): string | null {
+  if (value.length > 30 || !/^[+\d\s().-]+$/.test(value)) return null;
+  const digits = value.replace(/\D/g, "").replace(/^(00216|216)(?=\d{8}$)/, "");
+  return /^\d{8}$/.test(digits) ? digits : null;
+}

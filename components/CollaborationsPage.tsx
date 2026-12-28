@@ -20,7 +20,8 @@ export default async function CollaborationsPage({ locale }: { locale: Locale })
 
   return (
     <I18nProvider locale={locale} dictionary={t}>
-      <Header current="/collaborations" cta={{ label: t.nav.collaborate, href: "#request" }} switchHref={localePath(otherLocale(locale), "/collaborations")} />
+      <div className="theme-espresso">
+      <Header current="/collaborations" sticky overlay switchHref={localePath(otherLocale(locale), "/collaborations")} />
       <main>
         <CollabHero collaborations={collaborations} locale={locale} />
         <CollabMarquee locale={locale} />
@@ -28,6 +29,7 @@ export default async function CollaborationsPage({ locale }: { locale: Locale })
         <CollabProcess locale={locale} />
       </main>
       <Footer locale={locale} />
+      </div>
     </I18nProvider>
   );
 }

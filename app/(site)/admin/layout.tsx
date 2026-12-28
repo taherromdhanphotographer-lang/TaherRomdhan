@@ -15,7 +15,8 @@ const NAV: NavItem[] = [
   { label: "Clients", href: "/admin/clients", icon: "clients", prefix: true },
   { label: "Works", href: "/admin/works", icon: "works", prefix: true },
   { label: "Gallery", href: "/admin/gallery", icon: "gallery", prefix: true },
-  { label: "Collaborations", href: "/admin/collaborations", icon: "collaborations", prefix: true },
+  { label: "Packs", href: "/admin/packs", icon: "packs", prefix: true },
+  { label: "Bon plan", href: "/admin/collaborations", icon: "collaborations", prefix: true },
 ];
 
 /** The frame is static; each page checks the session itself (see lib/dal.ts) before it shows anything. */

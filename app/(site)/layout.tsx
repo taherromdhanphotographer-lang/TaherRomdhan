@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Norican, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
+import { Cormorant_Garamond, Instrument_Sans, Norican, Pinyon_Script, Plus_Jakarta_Sans, Playfair_Display, Spline_Sans_Mono } from "next/font/google";
 import { SITE } from "@/lib/content";
 import { getDictionary } from "@/lib/i18n";
 import "../globals.css";
@@ -11,13 +11,19 @@ const display = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-// The name on the home hero, set on one line: Norican, a smooth, fully connected calligraphic script.
-// Its strokes are heavy enough to stay readable over the photo wall (thin scripts disappear into the
-// photographs). Used by the home hero only.
+// The name on the client area's loading screen: Norican, a smooth, fully connected calligraphic script.
 const name = Norican({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-name",
+  display: "swap",
+});
+
+// The script of the home page's accents, close to the "photography" of the logo.
+const script = Pinyon_Script({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-script",
   display: "swap",
 });
 
@@ -27,6 +33,15 @@ const hero = Playfair_Display({
   subsets: ["latin"],
   style: ["normal", "italic"],
   variable: "--font-hero",
+  display: "swap",
+});
+
+// The home page's navigation links, the line under the logo and its button.
+const serif = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
@@ -58,7 +73,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // data-scroll-behavior: the page scrolls smoothly (globals.css), but not when the router moves between pages.
-    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${sans.variable} ${mono.variable} ${hero.variable} ${name.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${sans.variable} ${mono.variable} ${hero.variable} ${name.variable} ${serif.variable} ${script.variable}`}>
       <body>{children}</body>
     </html>
   );

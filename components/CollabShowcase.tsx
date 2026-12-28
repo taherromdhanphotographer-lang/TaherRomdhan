@@ -7,7 +7,7 @@ import { fill, plural } from "@/lib/i18n/format";
 import CollabDialog from "./CollabDialog";
 import { useI18n } from "./I18nProvider";
 import Photo from "./Photo";
-import FlowBackdrop from "./FlowBackdrop";
+import Ambient from "./Ambient";
 import styles from "./CollabShowcase.module.css";
 
 /** The filter that shows everything. It is not a category: the studio's own categories (their dashboard) come after it. */
@@ -42,7 +42,6 @@ function Arrow() {
 export default function CollabShowcase({ collaborations, categories }: { collaborations: Collaboration[]; categories: string[] }) {
   const { locale, t } = useI18n();
   const text = t.collab.showcase;
-  const FIRST_NAME = t.brand.firstName;
   /** The name of a filter: "All" is ours to translate, a category is the studio's own word. */
   const labelOf = (name: string) => (name === ALL ? text.all : name);
   const [category, setCategory] = useState<CollabCategory>(ALL);
@@ -100,8 +99,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
 
   return (
     <section id="work" className={styles.section}>
-      {/* The moving background: drifting dots, wandering lights and slow flowing lines. */}
-      <FlowBackdrop />
+      <Ambient variant="arches" />
 
       <div className={`container nav-width ${styles.header}`}>
         <div className={styles.heading}>
@@ -160,13 +158,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
                 <span className={styles.text}>
                   <span className={styles.name}>{item.title}</span>
                   <span className={styles.meta}>
-                    <span className={`mono ${styles.lockup}`}>
-                      <span className={styles.by}>{FIRST_NAME}</span>
-                      <span className={styles.times} aria-hidden="true">
-                        ×
-                      </span>
-                      <span>{item.partner}</span>
-                    </span>
+                    <span className={`mono ${styles.lockup}`}>{item.partner}</span>
                     <span className={`mono ${styles.tag}`}>
                       {item.category} · {item.year}
                     </span>
@@ -208,11 +200,7 @@ export default function CollabShowcase({ collaborations, categories }: { collabo
                     </div>
 
                     <div className={styles.caption}>
-                      <p className={`mono ${styles.stageLockup}`}>
-                        <span>{FIRST_NAME}</span>
-                        <span className={styles.times}>×</span>
-                        <span>{item.partner}</span>
-                      </p>
+                      <p className={`mono ${styles.stageLockup}`}>{item.partner}</p>
                       <p className={styles.stageTitle}>{item.title}</p>
                       <p className={styles.summary}>{item.summary}</p>
                       <span className={`mono ${styles.view}`}>

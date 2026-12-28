@@ -91,6 +91,22 @@ export async function addReservation(input: NewReservation, status: "new" | "con
   return result.ok ? { ok: true } : result;
 }
 
+/** Is exactly this request (same person, days and words) already waiting, saved within the last day? */
+export async function alreadySaved(input: NewReservation): Promise<boolean> {
+  const found = rows<ReservationRow>(
+    "look for the same request",
+    await db()
+      .from("reservations")
+      .select(COLUMNS)
+      .eq("person_key", `tel:${input.phone}`)
+      .eq("status", "new")
+      .gte("created_at", new Date(Date.now() - 86_400_000).toISOString()),
+  );
+  const words = (item: Pick<NewReservation, "name" | "address" | "notes" | "dates" | "poses">) =>
+    JSON.stringify([item.name, item.address, item.notes, [...item.dates].sort(), item.poses]);
+  return found.map(toRecord).some((item) => words({ ...item, address: item.address ?? "", dates: item.dates ?? [], poses: item.poses ?? [] }) === words(input));
+}
+
 /**
  * Changes what the studio has decided about a request. Confirming it is what takes a place on each of its days, so it is refused when
  * one of them already has two confirmed reservations: the days are listed and the request stays as it was.
