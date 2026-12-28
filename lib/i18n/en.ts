@@ -3,8 +3,7 @@
  * shape every other language has to follow: `ar.ts` must have exactly the same keys, or the build fails.
  *
  * What is NOT here: the studio's own content (gallery projects, collaborations, their categories and photo
- * descriptions). The studio writes those in the dashboard, so they show as written in every language. The
- * testimonials are the exception: they live in lib/content.ts, with their translation beside them.
+ * descriptions). The studio writes those in the dashboard, so they show as written in every language.
  *
  * `{n}`, `{title}`… are holes the components fill in (see fill() and plural() in ./format).
  */
@@ -42,7 +41,6 @@ export const en = {
     packs: "Packs",
     gallery: "Gallery",
     collaborations: "Bon Plan",
-    feedbacks: "Feedbacks",
     reservation: "Reservation",
     clientArea: "Client area",
     collaborate: "Propose",
@@ -250,16 +248,6 @@ export const en = {
     },
   },
 
-  feedbacks: {
-    eyebrow: "Client feedbacks",
-    titleLead: "Words from",
-    titleMark: "recent collaborators and clients.",
-    previous: "Previous feedback",
-    next: "Next feedback",
-    label: "Client feedback",
-    slide: "{i} of {n}",
-    stars: "5 out of 5 stars",
-  },
 
   collab: {
     hero: {

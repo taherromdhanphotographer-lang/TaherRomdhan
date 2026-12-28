@@ -176,7 +176,7 @@ button {
    No edges: each section starts in the colour of the one above and melts into its own, a fine gold thread is
    drawn down across the join, and the content comes into focus as it arrives. */
 
-.theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact) {
+.theme-espresso :is(#gallery, #packs, #reservation, #work, #request, #contact) {
   position: relative;
   /* Keeps a section's moving background (components/Ambient.tsx) above its colour and under its content. */
   isolation: isolate;
@@ -187,11 +187,11 @@ button {
   --from: var(--espresso);
 }
 
-.theme-espresso :is(#packs, #feedbacks, #request) {
+.theme-espresso :is(#packs, #request) {
   --from: var(--dark-brown);
 }
 
-.theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact)::after {
+.theme-espresso :is(#gallery, #packs, #reservation, #work, #request, #contact)::after {
   content: "";
   position: absolute;
   z-index: 2;
@@ -205,7 +205,7 @@ button {
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .theme-espresso :is(#gallery, #packs, #reservation, #feedbacks, #work, #request, #contact)::after {
+    .theme-espresso :is(#gallery, #packs, #reservation, #work, #request, #contact)::after {
       transform-origin: top;
       animation: line-fall linear both;
       animation-timeline: view();
@@ -213,7 +213,7 @@ button {
     }
 
     /* Not the dialogs: they open over the page. Not the pack cards: they have their own entrance. */
-    .theme-espresso :is(#gallery, #reservation, #feedbacks) > :not(dialog, [data-ambient]),
+    .theme-espresso :is(#gallery, #reservation) > :not(dialog, [data-ambient]),
     .theme-espresso #packs header {
       animation: focus-in linear both;
       animation-timeline: view();
@@ -221,7 +221,7 @@ button {
     }
 
     /* The headings gather their letters as they arrive, and the fine line draws itself. */
-    .theme-espresso :is(#gallery, #packs, #feedbacks, #work, #request) h2 {
+    .theme-espresso :is(#gallery, #packs, #work, #request) h2 {
       animation: title-gather linear both;
       animation-timeline: view();
       animation-range: entry 10% cover 32%;
@@ -290,7 +290,7 @@ body:has(.theme-espresso) {
 }
 
 /* A section's heading on the home page, built like the logo: spaced capitals, then a fine line running into a script word. */
-.theme-espresso :is(#gallery, #packs, #feedbacks, #work, #request) h2 {
+.theme-espresso :is(#gallery, #packs, #work, #request) h2 {
   font-family: var(--font-serif), Georgia, serif;
   font-weight: 400;
   font-size: clamp(26px, 3.2vw, 44px);
@@ -347,7 +347,7 @@ body:has(.theme-espresso) {
   letter-spacing: 0.14em;
 }
 
-/* The label above a section title on the home page (About, Gallery, Feedbacks): used together with
+/* The label above a section title on the home page (Gallery, Packs): used together with
    .mono and .eyebrow, a touch larger and in deep brown so it reads clearly on the ivory ground. */
 .kicker {
   color: var(--brown);

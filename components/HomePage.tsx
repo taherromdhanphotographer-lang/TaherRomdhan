@@ -1,4 +1,3 @@
-import Feedbacks from "@/components/Feedbacks";
 import Footer from "@/components/Footer";
 import Gallery from "@/components/Gallery";
 import Header from "@/components/Header";
@@ -33,7 +32,6 @@ export default async function HomePage({ locale }: { locale: Locale }) {
           <Gallery categories={gallery.categories} items={gallery.items} />
           <Packs locale={locale} packs={packs} />
           <Reservation />
-          <Feedbacks />
         </main>
         <Footer locale={locale} />
       </div>

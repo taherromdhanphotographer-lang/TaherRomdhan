@@ -27,7 +27,7 @@ const script = Pinyon_Script({
   display: "swap",
 });
 
-// Editorial serif for the titles in the collaborations page, the feedbacks and the gallery's book.
+// Editorial serif for the titles in the collaborations page, the gallery's book.
 // The rest of the site keeps its clean sans.
 const hero = Playfair_Display({
   subsets: ["latin"],

@@ -3,7 +3,7 @@
  *
  * The words of the interface (headings, buttons, labels) do not: the home page and the collaborations page are
  * available in English and in Tunisian Arabic, and their copy is in lib/i18n (en.ts and ar.ts). What stays here is
- * what the studio replaces with its own: the testimonials (with their Arabic beside them), the first gallery
+ * what the studio replaces with its own: the first gallery
  * projects and the first collaborations.
  *
  * The Figma template ships without photographs, so image slots render as the empty panels
@@ -101,7 +101,6 @@ export const NAV_LINKS = [
   { key: "gallery", href: "/#gallery" },
   { key: "packs", href: "/#packs" },
   { key: "collaborations", href: "/collaborations" },
-  { key: "feedbacks", href: "/#feedbacks" },
 ] as const;
 
 /** The links of the home page's navigation bar, over the hero. */
@@ -119,7 +118,6 @@ export const FOOTER_LINKS = [
   { key: "packs", href: "/#packs" },
   { key: "collaborations", href: "/collaborations" },
   { key: "reservation", href: "/#reservation" },
-  { key: "feedbacks", href: "/#feedbacks" },
 ] as const;
 
 /** The client area (the login page) is a button in the navbar, not a link. It is in English only. */
@@ -199,107 +197,6 @@ export const SESSION_TYPES = [
 ] as const;
 
 export type SessionValue = (typeof SESSION_TYPES)[number]["value"];
-
-/* ------------------------------------------------------------- Feedbacks */
-
-/** One testimonial. `ar` is the same card in Tunisian Arabic: the quote and the role (names stay as they are). */
-export type Testimonial = {
-  quote: string;
-  name: string;
-  role: string;
-  ar?: { quote: string; role: string };
-};
-
-/**
- * Each testimonial is one card in the Feedbacks slider; add as many as you like. Quotes have no
- * quotation marks of their own: the card draws a decorative one. The Arabic page shows `ar` (and
- * falls back to the English text for a card that has none).
- *
- * PLACEHOLDERS: every name, role and quote below is sample text so the slider can be seen with a full
- * set of cards. Replace them with real client feedback (and real names) before the site goes live.
- */
-export const TESTIMONIALS: Testimonial[] = [
-  {
-    quote:
-      "Taher has an extraordinary eye for quiet natural light. Our autumn campaign felt effortless on set, and every frame carried genuine warmth.",
-    name: "Claire Beaumont",
-    role: "Creative Lead, Avenor",
-    ar: {
-      quote: "طاهر عندو عين استثنائية للضوء الطبيعي الهادي. حملة الخريف متاعنا مشات بسلاسة في البلاتو، وكل صورة فيها دفا حقيقي.",
-      role: "مسؤولة الإبداع، Avenor",
-    },
-  },
-  {
-    quote:
-      "I was nervous about being photographed all day. Taher kept everything so relaxed that the pictures feel like memories, not poses.",
-    name: "Ines Ben Salah",
-    role: "Bride, Hammamet",
-    ar: {
-      quote: "كنت متوترة باش نتصوّر النهار الكل. طاهر خلّى كل شيء مريح لدرجة إنّو الصور تحسّها ذكريات، موش وضعيات.",
-      role: "عروسة، الحمامات",
-    },
-  },
-  {
-    quote:
-      "He photographed our limestone pavilion across two days of shifting sun. The architectural restraint and tonal depth exceeded every expectation.",
-    name: "Julian Vance",
-    role: "Partner, Stonehaven",
-    ar: {
-      quote: "صوّر الجناح متاعنا من الحجر الجيري على مدى نهارين والشمس تتبدّل. بساطة التصميم وعمق الألوان فاتو كل توقّعاتنا.",
-      role: "شريك، Stonehaven",
-    },
-  },
-  {
-    quote:
-      "He found the quiet moments between the big ones: my mother's hands, my father's laugh. Those are the pictures we framed first.",
-    name: "Karim & Salma Trabelsi",
-    role: "Wedding clients",
-    ar: {
-      quote: "لقى اللحظات الهادية بين اللحظات الكبار: إيدين ماما، وضحكة بابا. هاذم الصور اللي حطّيناهم في الإطار قبل الكل.",
-      role: "حرفاء العرس",
-    },
-  },
-  {
-    quote:
-      "Calm direction from start to finish. I rarely feel comfortable in front of a lens, yet the medium-format portraits became my favorite work.",
-    name: "Maxime Perrolle",
-    role: "Industrial Designer",
-    ar: {
-      quote: "توجيه هادي من الأول للآخر. نادرا ما نرتاح قدّام الكاميرا، ومع هذا بورتريهات الميديوم فورمات ولاو أحسن صور عندي.",
-      role: "مصمّم صناعي",
-    },
-  },
-  {
-    quote:
-      "Precise, patient and wonderfully easy to work with. The editorial series arrived early, and the whole team loved its tone.",
-    name: "Élodie Marchand",
-    role: "Art Director, Maison Lune",
-    ar: {
-      quote: "دقيق، صبور وساهل برشا في الخدمة معاه. السلسلة وصلت بكري، والفريق الكل عجبو الطابع متاعها.",
-      role: "مديرة فنية، Maison Lune",
-    },
-  },
-  {
-    quote:
-      "Taher understands scale and shadow. Our interiors look lived in without losing a single line of the original design.",
-    name: "Thomas Rey",
-    role: "Architect, Atelier Rey",
-    ar: {
-      quote: "طاهر يفهم في المقاييس والظل. الديكورات متاعنا تبان عايشة من غير ما تضيع حتى خط من التصميم الأصلي.",
-      role: "مهندس معماري، Atelier Rey",
-    },
-  },
-  {
-    quote:
-      "Every frame felt considered. We booked a second session before the first gallery had even been delivered.",
-    name: "Amel Jaziri",
-    role: "Creative Director",
-    ar: {
-      quote: "كل صورة تحسّها مدروسة. حجزنا جلسة ثانية قبل ما توصلنا حتى المعرض الأول.",
-      role: "مديرة إبداعية",
-    },
-  },
-];
 
 /* -------------------------------------------------------- Collaborations */
 

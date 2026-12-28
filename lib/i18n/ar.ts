@@ -39,7 +39,6 @@ export const ar: Dictionary = {
     packs: "العروض",
     gallery: "المعرض",
     collaborations: "بون بلان",
-    feedbacks: "آراء الحرفاء",
     reservation: "الحجز",
     clientArea: "فضاء الحريف",
     collaborate: "اقترح",
@@ -298,16 +297,6 @@ export const ar: Dictionary = {
     },
   },
 
-  feedbacks: {
-    eyebrow: "آراء الحرفاء",
-    titleLead: "شنوة قالو",
-    titleMark: "آخر الحرفاء والشركاء اللي خدمنا معاهم.",
-    previous: "الرأي اللي قبل",
-    next: "الرأي اللي بعد",
-    label: "آراء الحرفاء",
-    slide: "{i} من {n}",
-    stars: "5 نجوم من 5",
-  },
 
   collab: {
     hero: {
