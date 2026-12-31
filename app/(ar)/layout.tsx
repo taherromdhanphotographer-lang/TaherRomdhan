@@ -34,7 +34,7 @@ const name = Aref_Ruqaa({
   display: "swap",
 });
 
-export const metadata: Metadata = { metadataBase: new URL(SITE.url), applicationName: SITE.name, openGraph: { type: "website", siteName: SITE.name, images: ["/og.jpg"] } };
+export const metadata: Metadata = { metadataBase: new URL(SITE.url), applicationName: SITE.name, openGraph: { type: "website", siteName: SITE.name, images: ["/og-cover.jpg"] } };
 
 export default function ArabicRootLayout({ children }: { children: React.ReactNode }) {
   return (

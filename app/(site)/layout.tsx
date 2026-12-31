@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   title,
   description,
   applicationName: SITE.name,
-  openGraph: { type: "website", siteName: SITE.name, images: ["/og.jpg"] },
+  openGraph: { type: "website", siteName: SITE.name, images: ["/og-cover.jpg"] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
