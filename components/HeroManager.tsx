@@ -11,6 +11,8 @@ import GalleryTabs from "./GalleryTabs";
 import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import picker from "./WorksManager.module.css";
+import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
+import { checkFile, inOrder, uploadFile } from "./uploadFile";
 
 type Photo = { src: string; alt: string };
 
@@ -18,11 +20,17 @@ type Photo = { src: string; alt: string };
 export default function HeroManager({ selected, available, ready }: { selected: string[]; available: Photo[]; ready: boolean }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveHeroAction, null);
   const [photos, setPhotos] = useState(selected);
-  const choices = available;
+  // Uploaded here and not saved yet, so not among `available`.
+  const [uploaded, setUploaded] = useState<Photo[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [note, setNote] = useState("");
+  const sending = transfers.some((transfer) => !transfer.error);
+  const choices = [...uploaded.filter((photo) => !available.some((entry) => entry.src === photo.src)), ...available];
   const full = photos.length >= MAX_HERO_IMAGES;
   const changed = photos.join("\n") !== selected.join("\n");
 
   const toggle = (src: string) => {
+    setNote("");
     setPhotos((current) =>
       current.includes(src) ? current.filter((entry) => entry !== src) : current.length >= MAX_HERO_IMAGES ? current : [...current, src],
     );
@@ -35,6 +43,49 @@ export default function HeroManager({ selected, available, ready }: { selected: 
       return next;
     });
 
+  const change = (key: string, update: Partial<Transfer> | null) =>
+    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
+
+  /** Sends the photographs, a few at a time. Each one that arrives is chosen for the hero, until it is full. */
+  const send = async (files: File[]) => {
+    const room = MAX_HERO_IMAGES - photos.length;
+    setNote("");
+    const accepted: File[] = [];
+    for (const file of files) {
+      const problem = checkFile(file, "image", "site");
+      if (problem) {
+        setTransfers((current) => [...current, { key: crypto.randomUUID(), kind: "image", name: file.name, progress: 0, error: problem }]);
+        continue;
+      }
+      if (accepted.length >= room) {
+        setNote(`The hero can show ${MAX_HERO_IMAGES} photographs at most. Take one out to add another.`);
+        break;
+      }
+      accepted.push(file);
+    }
+
+    await inOrder(
+      accepted,
+      3,
+      async (file) => {
+        const key = crypto.randomUUID();
+        setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0 }]);
+        try {
+          const upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
+          change(key, null);
+          return upload;
+        } catch (error) {
+          change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+          return null;
+        }
+      },
+      (upload) => {
+        setUploaded((current) => [{ src: upload.src, alt: upload.name }, ...current]);
+        setPhotos((current) => (current.includes(upload.src) || current.length >= MAX_HERO_IMAGES ? current : [...current, upload.src]));
+      },
+    );
+  };
+
   return (
     <div className={styles.page}>
       <header className={styles.pageHead}>
@@ -42,7 +93,7 @@ export default function HeroManager({ selected, available, ready }: { selected: 
           <p className="mono eyebrow">Studio</p>
           <h1 className={styles.title}>Gallery</h1>
           <p className={styles.sub}>
-            The slideshow at the top of your home page. Choose them and set their order, then save. With none chosen, the site shows its own set.
+            The slideshow at the top of your home page. Upload or choose photographs and set their order, then save. With none chosen, the site shows its own set.
           </p>
         </div>
         <div className={styles.btnRow}>
@@ -66,6 +117,8 @@ export default function HeroManager({ selected, available, ready }: { selected: 
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             startTransition(() => action(data));
+            // Saving deletes an upload that was taken out of the hero, so stop offering the ones not chosen.
+            setUploaded((current) => current.filter((photo) => photos.includes(photo.src)));
           }}
         >
           {photos.map((src) => (
@@ -106,7 +159,11 @@ export default function HeroManager({ selected, available, ready }: { selected: 
           </fieldset>
 
           <fieldset className={picker.picker}>
-            <legend className="mono eyebrow">Choose from your photographs</legend>
+            <legend className="mono eyebrow">Add photographs</legend>
+            <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 50 MB each. You can also drop them here." onFiles={send} />
+            <Transfers transfers={transfers} onDismiss={(key) => change(key, null)} />
+            <UploadNote text={note} />
+            <p className={picker.fieldHint}>Or choose from your photographs:</p>
             <ul className={local.chosen}>
               {choices.map((photo) => {
                 const on = photos.includes(photo.src);
@@ -132,8 +189,8 @@ export default function HeroManager({ selected, available, ready }: { selected: 
             <button type="button" className={styles.btn} onClick={() => setPhotos(selected)} disabled={!changed || pending}>
               Undo changes
             </button>
-            <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!changed || pending}>
-              {pending ? "Saving…" : "Save"}
+            <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!changed || pending || sending}>
+              {pending ? "Saving…" : sending ? "Uploading…" : "Save"}
             </button>
           </div>
         </form>

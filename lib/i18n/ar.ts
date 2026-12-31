@@ -52,6 +52,7 @@ export const ar: Dictionary = {
     logoAlt: "طاهر رمضان للتصوير",
     slogan: "نوثّقو أحلى لحظاتكم",
     work: "شوف خدمتي",
+    client: "حريف من قبل؟",
     scroll: "انزل",
     socialLabel: "مواقع التواصل الاجتماعي",
   },

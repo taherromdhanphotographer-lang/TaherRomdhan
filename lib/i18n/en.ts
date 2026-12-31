@@ -55,6 +55,7 @@ export const en = {
     logoAlt: "Taher Romdhan Photography",
     slogan: "Capturing your most beautiful moments",
     work: "View my work",
+    client: "Already a client?",
     scroll: "Scroll down",
     socialLabel: "Social media",
   },

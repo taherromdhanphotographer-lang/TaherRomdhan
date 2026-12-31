@@ -29,6 +29,8 @@ import styles from "./Dash.module.css";
 import local from "./GalleryManager.module.css";
 import order from "./CollabManager.module.css";
 import picker from "./WorksManager.module.css";
+import { Transfers, UploadNote, UploadZone, type Transfer } from "./UploadControls";
+import { checkFile, inOrder, uploadFile } from "./uploadFile";
 
 /**
  * The "Selected Photographs" gallery, in three levels: categories (the tabs), the projects in each
@@ -247,7 +249,7 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
         description={
           removingCategory
             ? removingCategory.projects.length > 0
-              ? `“${removingCategory.name}” and its ${plural(removingCategory.projects.length, "project")} disappear from the gallery. The photo files themselves are not touched.`
+              ? `“${removingCategory.name}” and its ${plural(removingCategory.projects.length, "project")} disappear from the gallery. Photographs you uploaded that are used nowhere else are deleted.`
               : `“${removingCategory.name}” disappears from the gallery.`
             : undefined
         }
@@ -297,7 +299,7 @@ export default function GalleryManager({ categories }: { categories: NumberedCat
         open={removingProject !== null}
         onClose={() => setRemovingProject(null)}
         title="Delete this project?"
-        description={removingProject ? `“${removingProject.title}” disappears from the gallery. The photo files themselves are not touched.` : undefined}
+        description={removingProject ? `“${removingProject.title}” disappears from the gallery. Photographs you uploaded that are used nowhere else are deleted.` : undefined}
       >
         {removingProject && (
           <form
@@ -395,9 +397,12 @@ function ProjectForm({
   onClose: () => void;
 }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(saveGalleryProjectAction, null);
-  // This project's own photographs, in order: the first is the cover. Nothing from any other project is offered here; its
-  // photographs are chosen from the site's library.
+  // This project's own photographs, in order: the first is the cover. Nothing from any other project is offered here: they
+  // are uploaded from this form, or chosen from the site's library.
   const [photos, setPhotos] = useState<string[]>(project?.images.map((image) => image.src) ?? []);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [note, setNote] = useState("");
+  const sending = transfers.some((transfer) => !transfer.error);
 
   const close = useEffectEvent(onClose);
   useEffect(() => {
@@ -411,8 +416,51 @@ function ProjectForm({
       return next;
     });
 
-  const toggle = (src: string) =>
+  const toggle = (src: string) => {
+    setNote("");
     setPhotos((current) => (current.includes(src) ? current.filter((entry) => entry !== src) : current.length >= MAX_IMAGES ? current : [...current, src]));
+  };
+
+  const change = (key: string, update: Partial<Transfer> | null) =>
+    setTransfers((current) => (update ? current.map((transfer) => (transfer.key === key ? { ...transfer, ...update } : transfer)) : current.filter((transfer) => transfer.key !== key)));
+
+  /** Sends the photographs, a few at a time. Each one that arrives is added to this project, until it is full. */
+  const send = async (files: File[]) => {
+    const room = MAX_IMAGES - photos.length;
+    setNote("");
+    const accepted: File[] = [];
+    for (const file of files) {
+      const problem = checkFile(file, "image", "site");
+      if (problem) {
+        setTransfers((current) => [...current, { key: crypto.randomUUID(), kind: "image", name: file.name, progress: 0, error: problem }]);
+        continue;
+      }
+      // Stop before sending a photograph there is no room for, rather than upload it and leave it unused.
+      if (accepted.length >= room) {
+        setNote(`A project can show ${MAX_IMAGES} photographs at most. Take one out to add another.`);
+        break;
+      }
+      accepted.push(file);
+    }
+
+    await inOrder(
+      accepted,
+      3,
+      async (file) => {
+        const key = crypto.randomUUID();
+        setTransfers((current) => [...current, { key, kind: "image", name: file.name, progress: 0 }]);
+        try {
+          const upload = await uploadFile(file, (progress) => change(key, { progress }), "site");
+          change(key, null);
+          return upload;
+        } catch (error) {
+          change(key, { error: error instanceof Error ? error.message : "The upload failed. Please try again." });
+          return null;
+        }
+      },
+      (upload) => setPhotos((current) => (current.includes(upload.src) || current.length >= MAX_IMAGES ? current : [...current, upload.src])),
+    );
+  };
 
   return (
     <form
@@ -498,9 +546,11 @@ function ProjectForm({
             ))}
           </ol>
         ) : (
-          <p className={picker.fieldHint}>No photographs yet. Choose the first one below: it becomes the cover.</p>
+          <p className={picker.fieldHint}>No photographs yet. Upload or choose the first one: it becomes the cover.</p>
         )}
-        <p className={picker.fieldHint}>Choose from the site&apos;s photographs:</p>
+        <UploadZone kind="image" label="Upload photographs" hint="From this device. JPEG, PNG, WebP or AVIF, up to 50 MB each. You can also drop them here." onFiles={send} />
+        <Transfers transfers={transfers} onDismiss={(key) => change(key, null)} />
+        <p className={picker.fieldHint}>Or choose from the site&apos;s photographs:</p>
         <ul className={local.chosen}>
           {PHOTO_LIBRARY.map((photo) => {
             const on = photos.includes(photo.src);
@@ -515,6 +565,8 @@ function ProjectForm({
         </ul>
       </fieldset>
 
+      <UploadNote text={note} />
+
       {result && !result.ok && (
         <p role="alert" className={styles.alert}>
           {result.error}
@@ -525,8 +577,8 @@ function ProjectForm({
         <button type="button" className={styles.btn} onClick={onClose}>
           Cancel
         </button>
-        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending}>
-          {pending ? "Saving…" : project ? "Save changes" : "Add project"}
+        <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={pending || sending}>
+          {pending ? "Saving…" : sending ? "Uploading…" : project ? "Save changes" : "Add project"}
         </button>
       </div>
     </form>

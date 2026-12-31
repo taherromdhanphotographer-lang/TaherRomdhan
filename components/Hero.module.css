@@ -1,5 +1,5 @@
 /* Hero: one full screen (small-viewport units, so it also fits a phone with its browser bar showing). A slideshow
-   fills it; the logo, the line under it and the button sit on the darkened side. It runs behind the navbar. */
+   fills it; the logo, the line under it and the buttons sit on the darkened side. It runs behind the navbar. */
 .hero {
   position: relative;
   display: flex;
@@ -133,11 +133,18 @@
   color: #d8c8b3;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 30px;
+}
+
 .work {
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  margin-top: 30px;
   padding: 12px 26px;
   border: 1px solid rgba(243, 237, 228, 0.75);
   border-radius: 9999px;
@@ -155,6 +162,18 @@
   background: #b99a70;
   border-color: #b99a70;
   color: #17110f;
+}
+
+/* The reservation is the one filled button. */
+.book {
+  background: #b99a70;
+  border-color: #b99a70;
+  color: #17110f;
+}
+
+.book:hover {
+  background: #f3ede4;
+  border-color: #f3ede4;
 }
 
 /* ---- Scroll down ---- */
@@ -241,8 +260,11 @@
     letter-spacing: 0.16em;
   }
 
-  .work {
+  .actions {
     margin-top: 22px;
+  }
+
+  .work {
     font-size: 16px;
   }
 }
@@ -257,7 +279,7 @@
     margin-top: 18px;
   }
 
-  .work {
+  .actions {
     margin-top: 16px;
   }
 }
