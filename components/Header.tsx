@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CLIENT_AREA_HREF, HOME_NAV_LINKS, NAV_LINKS, SOCIAL_LINKS } from "@/lib/content";
-import { localePath } from "@/lib/i18n/config";
+import { LANG_SWITCH, LANG_TAG, localePath, otherLocales } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/format";
 import { useI18n } from "./I18nProvider";
 import SocialIcon from "./SocialIcon";
@@ -16,8 +16,8 @@ type HeaderProps = {
   cta?: { label: string; href: string };
   /** The outlined button beside it (the client area by default); null leaves it out. */
   account?: { label: string; href: string } | null;
-  /** The same page in the other language: the language switch links to it. Without it, there is no switch. */
-  switchHref?: string;
+  /** The translated page being shown ("/" or "/collaborations"): the language switch links to it in the other languages. Without it, there is no switch. */
+  switchPath?: string;
   /** Hold the bar at the top of the screen for the whole page (the home page does); otherwise it scrolls away. */
   sticky?: boolean;
   /** The home page's look: clear over the hero, with the logo, the home links and the social icons. */
@@ -60,7 +60,7 @@ function ArrowUpRight({ rtl }: { rtl: boolean }) {
  * the top of the screen however far the page is scrolled. The home page's `overlay` variant is not a pill: it is clear over the hero and turns
  * dark once the page is scrolled.
  */
-export default function Header({ current, cta, account, switchHref, sticky = false, overlay = false }: HeaderProps) {
+export default function Header({ current, cta, account, switchPath, sticky = false, overlay = false }: HeaderProps) {
   const { locale, dir, t } = useI18n();
   const rtl = dir === "rtl";
   const mainCta = cta ?? { label: t.nav.reservation, href: localePath(locale, "/#reservation") };
@@ -68,6 +68,9 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
   const clientArea = account === undefined ? { label: t.nav.clientArea, href: CLIENT_AREA_HREF } : account;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const switches = switchPath
+    ? otherLocales(locale).map((other) => ({ ...LANG_SWITCH[other], href: localePath(other, switchPath), lang: LANG_TAG[other] }))
+    : [];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -99,11 +102,12 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
           <UserIcon />
         </Link>
       )}
-      {switchHref && (
-        <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={styles.lang} aria-label={t.nav.switchAria}>
-          {t.nav.switchLabel}
+      {switches.map((other) => (
+        // A plain link, not <Link>: the other language may be another root layout, so the page reloads anyway.
+        <a key={other.lang} href={other.href} lang={other.lang} hrefLang={other.lang} className={styles.lang} aria-label={other.title}>
+          {other.label}
         </a>
-      )}
+      ))}
     </>
   );
 
@@ -141,12 +145,12 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
           <div className={`${styles.actions} ${styles.actionsInMenu}`}>
             {overlay ? tools : (
               <>
-                {switchHref && (
-                  <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+                {switches.map((other) => (
+                  <a key={other.lang} href={other.href} lang={other.lang} hrefLang={other.lang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={other.title}>
                     <GlobeIcon />
-                    {t.nav.switchLabel}
+                    {other.label}
                   </a>
-                )}
+                ))}
                 {clientArea && (
                   <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`} onClick={close}>
                     <UserIcon />
@@ -165,13 +169,12 @@ export default function Header({ current, cta, account, switchHref, sticky = fal
         <div className={`${styles.actions} ${styles.actionsInBar}`}>
           {overlay ? tools : (
             <>
-              {/* A plain link, not <Link>: the other language is another root layout, so the page reloads anyway. */}
-              {switchHref && (
-                <a href={switchHref} lang={t.nav.switchLang} hrefLang={t.nav.switchLang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={t.nav.switchAria}>
+              {switches.map((other) => (
+                <a key={other.lang} href={other.href} lang={other.lang} hrefLang={other.lang} className={`mono keep-case ${styles.cta} ${styles.account}`} aria-label={other.title}>
                   <GlobeIcon />
-                  {t.nav.switchLabel}
+                  {other.label}
                 </a>
-              )}
+              ))}
               {clientArea && (
                 <Link href={clientArea.href} className={`mono keep-case ${styles.cta} ${styles.account}`}>
                   <UserIcon />

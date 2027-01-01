@@ -36,6 +36,12 @@ export async function savePackAction(_previous: FormResult, formData: FormData):
     features: list("features"),
     price: text("price", PACK_LIMITS.price),
     featured: formData.get("featured") === "on",
+    fr: {
+      name: text("nameFr", PACK_LIMITS.name),
+      description: text("descriptionFr", PACK_LIMITS.description),
+      features: list("featuresFr"),
+      price: text("priceFr", PACK_LIMITS.price),
+    },
     ar: {
       name: text("nameAr", PACK_LIMITS.name),
       description: text("descriptionAr", PACK_LIMITS.description),
@@ -46,7 +52,7 @@ export async function savePackAction(_previous: FormResult, formData: FormData):
 
   if (!pack.name) return { ok: false, error: "Give the pack a name." };
   if (pack.features.length === 0) return { ok: false, error: "Add at least one thing the pack includes." };
-  if (pack.features.length > PACK_LIMITS.features || pack.ar.features.length > PACK_LIMITS.features) {
+  if (pack.features.length > PACK_LIMITS.features || pack.fr.features.length > PACK_LIMITS.features || pack.ar.features.length > PACK_LIMITS.features) {
     return { ok: false, error: `A pack can list ${PACK_LIMITS.features} things at most.` };
   }
 

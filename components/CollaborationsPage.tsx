@@ -7,7 +7,7 @@ import Header from "@/components/Header";
 import { I18nProvider } from "@/components/I18nProvider";
 import { getCollabCategories, getCollaborations } from "@/lib/collaborations";
 import { getDictionary } from "@/lib/i18n";
-import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
+import type { Locale } from "@/lib/i18n/config";
 
 /**
  * The collaborations page, in one language. The English page (app/(site)/collaborations/page.tsx) and the Arabic
@@ -21,7 +21,7 @@ export default async function CollaborationsPage({ locale }: { locale: Locale })
   return (
     <I18nProvider locale={locale} dictionary={t}>
       <div className="theme-espresso">
-      <Header current="/collaborations" sticky overlay switchHref={localePath(otherLocale(locale), "/collaborations")} />
+      <Header current="/collaborations" sticky overlay switchPath="/collaborations" />
       <main>
         <CollabHero collaborations={collaborations} locale={locale} />
         <CollabMarquee locale={locale} />

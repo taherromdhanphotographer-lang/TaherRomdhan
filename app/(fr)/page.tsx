@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import HomePage from "@/components/HomePage";
 import { SITE } from "@/lib/content";
+import { alternates } from "@/lib/i18n/config";
 
-// The page's title and description come from the root layout. This only says where its Arabic version is.
+// The page's title and description come from the root layout. This only says where its other languages are.
 export const metadata: Metadata = {
-  alternates: { canonical: "/", languages: { en: "/", "ar-TN": "/ar", "x-default": "/" } },
+  alternates: alternates("fr", "/"),
 };
 
 // Tells search engines the site's name and which picture is its logo.
@@ -20,7 +21,7 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT_THE_SITE) }} />
-      <HomePage locale="en" />
+      <HomePage locale="fr" />
     </>
   );
 }

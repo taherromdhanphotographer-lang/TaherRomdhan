@@ -62,6 +62,7 @@ export default function PacksManager({ packs }: { packs: Pack[] | null }) {
                 <p className={local.meta}>
                   {pack.price || "Price on request"} · {pack.features.length} {pack.features.length === 1 ? "item" : "items"}
                   {pack.featured ? " · Featured" : ""}
+                  {pack.fr && !pack.fr.name ? " · No French yet" : ""}
                   {pack.ar.name ? "" : " · No Arabic yet"}
                 </p>
                 <p className={local.summary}>{pack.description}</p>
@@ -101,10 +102,10 @@ export default function PacksManager({ packs }: { packs: Pack[] | null }) {
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={editing === "new" ? "Add a pack" : "Edit pack"}
-        description="The Arabic fields are optional: an empty one shows the English words on the Arabic page."
+        description="The French and Arabic fields are optional: an empty one shows the English words on that page."
         wide
       >
-        {editing !== null && <PackForm key={opening} pack={editing === "new" ? null : editing} onDone={() => setEditing(null)} />}
+        {editing !== null && <PackForm key={opening} pack={editing === "new" ? null : editing} french={!packs?.some((pack) => pack.fr === null)} onDone={() => setEditing(null)} />}
       </DashDialog>
 
       <DashDialog
@@ -127,7 +128,7 @@ export default function PacksManager({ packs }: { packs: Pack[] | null }) {
   );
 }
 
-function PackForm({ pack, onDone }: { pack: Pack | null; onDone: () => void }) {
+function PackForm({ pack, french, onDone }: { pack: Pack | null; french: boolean; onDone: () => void }) {
   const [result, action, pending] = useActionState<FormResult, FormData>(savePackAction, null);
   const done = useEffectEvent(onDone);
 
@@ -148,18 +149,22 @@ function PackForm({ pack, onDone }: { pack: Pack | null; onDone: () => void }) {
 
       <div className={styles.row}>
         <Field name="name" label="Name" value={pack?.name} max={PACK_LIMITS.name} required />
+        {french && <Field name="nameFr" label="Name in French" value={pack?.fr?.name} max={PACK_LIMITS.name} />}
         <Field name="nameAr" label="Name in Arabic" value={pack?.ar.name} max={PACK_LIMITS.name} rtl />
       </div>
       <div className={styles.row}>
         <Field name="description" label="Short description" value={pack?.description} max={PACK_LIMITS.description} />
+        {french && <Field name="descriptionFr" label="Description in French" value={pack?.fr?.description} max={PACK_LIMITS.description} />}
         <Field name="descriptionAr" label="Description in Arabic" value={pack?.ar.description} max={PACK_LIMITS.description} rtl />
       </div>
       <div className={styles.row}>
         <Field name="features" label="What is included (one per line)" value={pack?.features.join("\n")} lines required />
+        {french && <Field name="featuresFr" label="Included, in French (one per line)" value={pack?.fr?.features.join("\n")} lines />}
         <Field name="featuresAr" label="Included, in Arabic (one per line)" value={pack?.ar.features.join("\n")} lines rtl />
       </div>
       <div className={styles.row}>
         <Field name="price" label="Price (empty: “Price on request”)" value={pack?.price} max={PACK_LIMITS.price} />
+        {french && <Field name="priceFr" label="Price in French" value={pack?.fr?.price} max={PACK_LIMITS.price} />}
         <Field name="priceAr" label="Price in Arabic" value={pack?.ar.price} max={PACK_LIMITS.price} rtl />
       </div>
 

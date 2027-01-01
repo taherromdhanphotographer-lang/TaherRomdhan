@@ -2,7 +2,7 @@
  * The site's photographs, its sample content and its contact details live here.
  *
  * The words of the interface (headings, buttons, labels) do not: the home page and the collaborations page are
- * available in English and in Tunisian Arabic, and their copy is in lib/i18n (en.ts and ar.ts). What stays here is
+ * available in French, English and Tunisian Arabic, and their copy is in lib/i18n (fr.ts, en.ts and ar.ts). What stays here is
  * what the studio replaces with its own: the first gallery
  * projects and the first collaborations.
  *

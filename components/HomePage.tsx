@@ -10,11 +10,11 @@ import { getGallery } from "@/lib/gallery";
 import { getHeroImages } from "@/lib/hero";
 import { getPacks } from "@/lib/packs";
 import { getDictionary } from "@/lib/i18n";
-import { localePath, otherLocale, type Locale } from "@/lib/i18n/config";
+import type { Locale } from "@/lib/i18n/config";
 
 /**
- * The home page, in one language. The English page (app/(site)/page.tsx) and the Arabic one (app/(ar)/ar/page.tsx)
- * are this same page: each only says which language it is.
+ * The home page, in one language. The French page (app/(fr)/page.tsx), the English one (app/(site)/en/page.tsx)
+ * and the Arabic one (app/(ar)/ar/page.tsx) are this same page: each only says which language it is.
  */
 export default async function HomePage({ locale }: { locale: Locale }) {
   // The studio edits the gallery and the packs in the dashboard; the reads are cached, so the page stays static until it does.
@@ -25,7 +25,7 @@ export default async function HomePage({ locale }: { locale: Locale }) {
       {/* The home page's dark brown theme (app/globals.css). */}
       <div className="theme-espresso">
         {/* Sticky: the bar stays at the top of the screen for the whole page. */}
-        <Header current="/" sticky overlay switchHref={localePath(otherLocale(locale), "/")} />
+        <Header current="/" sticky overlay switchPath="/" />
         <main>
           <Hero locale={locale} photos={heroImages} />
           <Ticker locale={locale} />

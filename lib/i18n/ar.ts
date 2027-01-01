@@ -42,9 +42,6 @@ export const ar: Dictionary = {
     reservation: "الحجز",
     clientArea: "فضاء الحريف",
     collaborate: "اقترح",
-    switchLabel: "English",
-    switchAria: "اقرا الصفحة بالإنجليزية",
-    switchLang: "en",
   },
 
   hero: {

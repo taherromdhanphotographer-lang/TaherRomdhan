@@ -44,10 +44,6 @@ export const en = {
     reservation: "Reservation",
     clientArea: "Client area",
     collaborate: "Propose",
-    /** The button that goes to the other language: it names that language, in that language. */
-    switchLabel: "العربية",
-    switchAria: "Read this page in Arabic",
-    switchLang: "ar-TN",
   },
 
   hero: {

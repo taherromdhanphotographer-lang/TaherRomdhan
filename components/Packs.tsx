@@ -10,14 +10,14 @@ export default function Packs({ locale, packs }: { locale: Locale; packs: Pack[]
   // Without the table, the sample packs in lib/i18n stand in, the middle one set apart.
   const list = packs
     ? packs.map((pack) => {
-        // Arabic words are optional: an empty one falls back to the English.
-        const ar = locale === "ar" ? pack.ar : null;
+        // French and Arabic words are optional: an empty one falls back to the English.
+        const words = locale === "en" ? null : pack[locale];
         return {
           key: pack.id,
-          name: ar?.name || pack.name,
-          description: ar?.description || pack.description,
-          features: ar && ar.features.length > 0 ? ar.features : pack.features,
-          price: ar?.price || pack.price || t.price,
+          name: words?.name || pack.name,
+          description: words?.description || pack.description,
+          features: words && words.features.length > 0 ? words.features : pack.features,
+          price: words?.price || pack.price || t.price,
           featured: pack.featured,
         };
       })

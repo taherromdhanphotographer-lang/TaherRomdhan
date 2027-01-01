@@ -40,6 +40,7 @@ check that broke: send it to me. It is safe on a database that already has data.
 | `…_packs` | `packs` (the home page's packages, starting with three samples), `save_pack` and `move_pack` |
 | `…_free_requests` | `add_reservation` accepts a request for any day; only confirmed bookings are limited |
 | `…_short_phones` | rewrites older `+216` reservation numbers as 8 digits |
+| `…_packs_french` | French columns for `packs`, and `save_pack` writing them |
 
 ### Files
 
